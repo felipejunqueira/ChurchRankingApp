@@ -1,0 +1,24 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every 3 days at 12:00 UTC (09:00 BRT) to prevent Supabase Free Tier 7-day auto-pause
+    - cron: '0 12 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Postgres (public.teen_scores)
+        run: |
+          HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 \
+            "https://akqckxynvvavroiwijxo.supabase.co/rest/v1/teen_scores?select=id&limit=1" \
+            -H "apikey: sb_publishable_TKCbyuzHCtNvtgWzNXlnwQ_XgLegHFn")
+          echo "Supabase REST API HTTP status: $HTTP_CODE"
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Supabase ping failed with HTTP $HTTP_CODE" >&2
+            exit 1
+          fi
