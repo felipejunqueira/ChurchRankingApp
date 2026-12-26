@@ -1,4 +1,14 @@
 .env
 .env.*
+!.env.example
 node_modules/
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.log
+*.tmp
+*.bak

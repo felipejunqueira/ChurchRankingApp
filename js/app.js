@@ -1,6 +1,7 @@
 /**
  * ─────────────────────────────────────────────────────────────
  * LÓGICA DE APLICAÇÃO, GATE DO WHATSAPP, MODAL, CONFETES E PWA
+ * Temporada 2027 — Suporte a Pontos Negativos & Debates
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -19,6 +20,8 @@ const ModalGateState = {
   savedRecordDate: ''
 };
 
+// getSelectedLaunchDateISO() é fornecida por js/ui.js (carregado antes de js/app.js).
+
 async function submitScore() {
   if (AppState.isSubmitting || ModalGateState.isOpen) return;
 
@@ -33,22 +36,70 @@ async function submitScore() {
     return;
   }
 
-  const dateISO = getLocalDateISO();
+  const dateISO = getSelectedLaunchDateISO();
+  const targetSeason = typeof getSeasonForDate === 'function' ? getSeasonForDate(dateISO) : '2027-1';
+  if ((typeof isSeasonReadOnly === 'function' && isSeasonReadOnly(targetSeason)) || targetSeason === '2026') {
+    showActionToast('Arquivo 2026 é somente leitura. Selecione uma data a partir de 06/02/2027.');
+    return;
+  }
+
+  // Garante unicidade em cada exclusiveGroup (ex: quiz-podium) antes de consolidar
+  const exclusiveYesByGroup = new Map();
+  questions.forEach((q, i) => {
+    if (q && q.exclusiveGroup && AppState.getAnswer(i) === 'yes') {
+      if (!exclusiveYesByGroup.has(q.exclusiveGroup)) {
+        exclusiveYesByGroup.set(q.exclusiveGroup, []);
+      }
+      exclusiveYesByGroup.get(q.exclusiveGroup).push(i);
+    }
+  });
+  exclusiveYesByGroup.forEach((indices) => {
+    if (indices.length > 1) {
+      let keepIdx = indices[0];
+      let bestVal = Number(questions[keepIdx].value || 0);
+      for (let k = 1; k < indices.length; k++) {
+        const idx = indices[k];
+        const val = Number(questions[idx].value || 0);
+        if (val > bestVal) {
+          bestVal = val;
+          keepIdx = idx;
+        }
+      }
+      indices.forEach((idx) => {
+        if (idx !== keepIdx) {
+          AppState.setAnswer(idx, 'no');
+        }
+      });
+    }
+  });
+
   let total = 0;
   const detailedAnswers = questions.map((q, i) => {
     const choice = AppState.getAnswer(i) || 'no';
+    const noVal = Number(q.noValue || 0);
     if (choice === 'yes') total += q.value;
+    else if (noVal !== 0) total += noVal;
     return {
+      id: q.id || '',
       index: i,
       category: q.category,
       text: q.text,
       value: q.value,
+      noValue: noVal,
       choice
     };
   });
 
-  if (total === 0) {
-    const confirmZero = confirm('Você não marcou nenhum item com "Sim" (pontuação 0). Deseja salvar e enviar mesmo assim?');
+  const yesItems = detailedAnswers.filter(a => a.choice === 'yes');
+  const positiveItems = yesItems.filter(a => Number(a.value || 0) >= 0);
+  const penaltyItems = yesItems.filter(a => Number(a.value || 0) < 0);
+  const deductedNoItems = detailedAnswers.filter(a => a.choice === 'no' && Number(a.noValue || 0) < 0);
+
+  if (yesItems.length === 0) {
+    const zeroMsg = total < 0
+      ? `Você não marcou nenhuma atividade como "Sim" (total: ${formatSignedPoints(total)} pts pelos obrigatórios não cumpridos). Deseja salvar mesmo assim?`
+      : 'Você não marcou nenhuma atividade como "Sim" (total: 0 pts). Deseja salvar mesmo assim?';
+    const confirmZero = confirm(zeroMsg);
     if (!confirmZero) return;
   }
 
@@ -65,7 +116,6 @@ async function submitScore() {
   try {
     const teenName = AppState.selectedTeenName;
     const auditCode = generateAuditCode(teenName, dateISO, total);
-    const yesItems = detailedAnswers.filter(a => a.choice === 'yes');
 
     const record = {
       id: 'sub_' + Date.now(),
@@ -78,6 +128,15 @@ async function submitScore() {
     };
 
     const saveResult = TeenDB.save(record);
+    if (saveResult && saveResult.blocked) {
+      showActionToast(
+        saveResult.reason === 'read_only_2026'
+          ? 'Arquivo 2026 é somente leitura. Selecione uma data a partir de 06/02/2027.'
+          : 'Não foi possível salvar este lançamento.'
+      );
+      return;
+    }
+
     const savedRecord = (saveResult && saveResult.savedRecord) ? saveResult.savedRecord : record;
     cloudPromise = saveResult && saveResult.cloudPromise ? saveResult.cloudPromise : null;
 
@@ -85,7 +144,9 @@ async function submitScore() {
       name: teenName,
       date: dateISO,
       total,
-      yesItems,
+      yesItems: positiveItems,
+      penaltyItems,
+      deductedNoItems,
       auditCode,
       isHistoric: false
     };
@@ -108,7 +169,6 @@ async function submitScore() {
     ModalGateState.savedRecordName = teenName;
     ModalGateState.savedRecordDate = dateISO;
 
-    // Tenta abrir o WhatsApp dentro do gesto de clique sem perder detecção de bloqueio de popup
     let popupOpened = false;
     try {
       const popup = window.open(waUrl, '_blank');
@@ -130,11 +190,15 @@ async function submitScore() {
       teenName,
       total,
       auditCode,
-      yesItems,
+      positiveItems,
+      penaltyItems,
+      deductedNoItems,
       waUrl,
       hasCloudPromise: Boolean(cloudPromise)
     });
-    triggerConfetti();
+    if (total > 0) {
+      triggerConfetti();
+    }
   } finally {
     AppState.isSubmitting = false;
     if (submitBtn) {
@@ -158,7 +222,17 @@ async function submitScore() {
   }
 }
 
-function openVerificationGateModal({ teenName, total, auditCode, yesItems, waUrl, hasCloudPromise }) {
+function openVerificationGateModal({
+  teenName,
+  total,
+  auditCode,
+  positiveItems,
+  penaltyItems = [],
+  deductedNoItems = [],
+  yesItems = [],
+  waUrl,
+  hasCloudPromise
+}) {
   const modal = document.getElementById('successModal');
   const modalName = document.getElementById('modalTeenName');
   const modalScore = document.getElementById('modalFinalScore');
@@ -170,27 +244,83 @@ function openVerificationGateModal({ teenName, total, auditCode, yesItems, waUrl
   const modalSync = document.getElementById('modalSyncStatus');
   const gateWarning = document.getElementById('modalGateWarning');
 
-  if (modalName) modalName.textContent = `Parabéns, ${teenName}!`;
-  if (modalScore) modalScore.textContent = `+${Number(total || 0)}`;
+  const resolvedPositive = Array.isArray(positiveItems)
+    ? positiveItems
+    : yesItems.filter(item => Number(item.value || 0) >= 0);
+  const resolvedPenalties = Array.isArray(positiveItems)
+    ? penaltyItems
+    : [...penaltyItems, ...yesItems.filter(item => Number(item.value || 0) < 0)];
+  const resolvedDeductedNo = Array.isArray(deductedNoItems) ? deductedNoItems : [];
+
+  const totalNum = Number(total || 0);
+  if (modalName) {
+    modalName.textContent = totalNum < 0 ? `Registro salvo, ${teenName}` : `Parabéns, ${teenName}!`;
+  }
+  if (modalScore) {
+    modalScore.textContent = formatSignedPoints(totalNum);
+    modalScore.classList.toggle('is-negative', totalNum < 0);
+  }
   if (modalAuditCode) modalAuditCode.textContent = auditCode;
-  if (modalItemsCount) modalItemsCount.textContent = `${yesItems.length} de ${questions.length} itens`;
+  if (modalItemsCount) {
+    const summaryParts = [
+      `${resolvedPositive.length} ${resolvedPositive.length === 1 ? 'atividade cumprida' : 'atividades cumpridas'}`
+    ];
+    if (resolvedDeductedNo.length > 0) {
+      summaryParts.push(`${resolvedDeductedNo.length} ${resolvedDeductedNo.length === 1 ? 'desconto obrigatório' : 'descontos obrigatórios'}`);
+    }
+    if (resolvedPenalties.length > 0) {
+      summaryParts.push(`${resolvedPenalties.length} ${resolvedPenalties.length === 1 ? 'penalidade' : 'penalidades'}`);
+    }
+    modalItemsCount.textContent = summaryParts.join(' · ');
+  }
   if (modalWa) modalWa.href = waUrl;
   if (modalCopyBtn) modalCopyBtn.textContent = 'Copiar mensagem para o WhatsApp';
   if (gateWarning) gateWarning.classList.remove('visible');
 
   if (modalItemsList) {
-    if (yesItems.length > 0) {
-      modalItemsList.innerHTML = yesItems.map(item => `
-        <li>
-          <span class="modal-item-left">
-            ${item.category ? `<span class="modal-item-cat">${escapeHtml(item.category)}</span>` : ''}
-            <span>${escapeHtml(item.text)}</span>
-          </span>
-          <span class="modal-item-pts">+${Number(item.value || 0)} pts</span>
-        </li>
-      `).join('');
+    const renderedItems = [
+      ...resolvedPositive.map(item => {
+        const val = Number(item.value || 0);
+        return `
+          <li class="is-positive">
+            <span class="modal-item-left">
+              ${item.category ? `<span class="modal-item-cat is-positive">${escapeHtml(item.category)}</span>` : ''}
+              <span>✓ ${escapeHtml(item.text)}</span>
+            </span>
+            <span class="modal-item-pts is-positive">${formatSignedPoints(val)} pts</span>
+          </li>
+        `;
+      }),
+      ...resolvedDeductedNo.map(item => {
+        const val = Number(item.noValue ?? item.value ?? 0);
+        return `
+          <li class="is-negative">
+            <span class="modal-item-left">
+              ${item.category ? `<span class="modal-item-cat is-negative">${escapeHtml(item.category)}</span>` : ''}
+              <span>! Não cumpriu: ${escapeHtml(item.text)}</span>
+            </span>
+            <span class="modal-item-pts is-negative">${formatSignedPoints(val)} pts</span>
+          </li>
+        `;
+      }),
+      ...resolvedPenalties.map(item => {
+        const val = Number(item.value || 0);
+        return `
+          <li class="is-negative">
+            <span class="modal-item-left">
+              ${item.category ? `<span class="modal-item-cat is-negative">${escapeHtml(item.category)}</span>` : ''}
+              <span>✕ Penalidade: ${escapeHtml(item.text)}</span>
+            </span>
+            <span class="modal-item-pts is-negative">${formatSignedPoints(val)} pts</span>
+          </li>
+        `;
+      })
+    ];
+
+    if (renderedItems.length > 0) {
+      modalItemsList.innerHTML = renderedItems.join('');
     } else {
-      modalItemsList.innerHTML = `<li class="modal-items-empty"><span>Nenhum item marcado nesta rodada (0 pts).</span></li>`;
+      modalItemsList.innerHTML = `<li class="modal-items-empty"><span>Nenhuma atividade cumprida ou desconto nesta rodada (0 pts).</span></li>`;
     }
   }
 
@@ -343,7 +473,6 @@ function confirmWhatsAppGate() {
   updateTotal();
   updateProgress();
 
-  // Garante visibilidade imediata das respostas recém-salvas na aba Ranking & Auditoria
   AppState.auditSearch = '';
   AppState.auditDate = 'all';
   AppState.auditQuickFilter = 'all';
@@ -354,6 +483,15 @@ function confirmWhatsAppGate() {
 
   if (confirmedId) {
     AppState.recentSavedRecordId = confirmedId;
+  }
+
+  // Abre na temporada correspondente à data do lançamento salvo (nunca '2026')
+  if (typeof getSeasonForDate === 'function') {
+    const targetDate = confirmedRef.date || getSelectedLaunchDateISO();
+    const resolvedSeason = getSeasonForDate(targetDate);
+    AppState.activeSeason = resolvedSeason === '2026'
+      ? (typeof getDefaultActiveSeason === 'function' ? getDefaultActiveSeason() : '2027-1')
+      : resolvedSeason;
   }
 
   switchTab('rank', { skipScrollTop: true });
@@ -378,7 +516,6 @@ function handleReturnFromWhatsApp() {
   if (!ModalGateState.isOpen) return;
 
   if (document.visibilityState === 'hidden') {
-    // Se a página foi colocada em segundo plano logo após enviar, o OS realmente abriu o app externo
     if (Date.now() - ModalGateState.launchTimestamp < 15000) {
       ModalGateState.waTriggered = true;
     }
@@ -439,7 +576,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('focus', handleReturnFromWhatsApp);
 });
 
-// Animação de confetes com cancelamento do frame anterior (previne vazamento de CPU)
 let confettiAnimId = null;
 
 function triggerConfetti() {
@@ -507,7 +643,6 @@ function triggerConfetti() {
   confettiAnimId = requestAnimationFrame(render);
 }
 
-// ─── PWA & Service Worker ───
 let deferredPrompt = null;
 const banner = document.getElementById('installBanner');
 const installBtn = document.getElementById('installBtn');
@@ -549,14 +684,17 @@ async function initApp() {
   updateTotal();
   updateProgress();
   setupAuditControls();
+  if (typeof renderDebatesTab === 'function') renderDebatesTab();
   renderRanking();
 
-  // Conectar com a Nuvem Supabase e habilitar Realtime
   TeenDB.initRealtime();
-  await TeenDB.fetchFromCloud();
+  await Promise.all([
+    TeenDB.fetchFromCloud(),
+    typeof DebateDB !== 'undefined' ? DebateDB.fetchFromCloud() : Promise.resolve([])
+  ]);
+  if (typeof renderDebatesTab === 'function') renderDebatesTab();
   renderRanking();
   updateTodaySubmissionBanner();
 }
 
-// Iniciar Aplicação
 initApp();

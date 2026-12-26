@@ -1,0 +1,51 @@
+# Roteiro de Atualização — ChurchRankingApp (Temporada 2027)
+
+## O que mudou nesta versão
+1. **Duas Temporadas Oficiais em 2027 + Arquivo 2026 Somente Leitura:**
+   - **1ª Temporada 2027:** `06/02/2027` a `17/07/2027` (`2027-02-06` a `2027-07-17`) — ativa por padrão no 1º semestre.
+   - **2ª Temporada 2027:** `24/07/2027` a `04/12/2027` (`2027-07-24` a `2027-12-04`) — selecionada automaticamente a partir de `2027-07-24`.
+   - **Arquivo 2026 (Somente Leitura):** registros anteriores a `2027-02-06`, preservados para consulta sem risco de edição acidental.
+   - **Metas e Desempate:** premiação a partir de **2.000 pts**, evento especial a partir de **5.000 pts**; desempate por: 1º maior quantidade de visitas não adventistas, 2º maior quantidade de direções de Escola Sabatina.
+2. **Lista oficial atualizada (12 adolescentes):** Removidos **Juan** e **Isac** (com S), mantendo **Izaque** (com Z).
+3. **4 Itens Obrigatórios com Pontuação Sim/Não (`noValue`):**
+   - Resumo Manuscrito do Livro do Ano (*O Grande Conflito*) + Explicação Oral: **+100 pts** se entregue · **-15 pts** se não entregar
+   - Estudo Diário da Lição e da Bíblia: **+50 pts** se cumpriu · **-15 pts** se não estudou diariamente
+   - Pontualidade (até as 08:59h): **+55 pts** se pontual · **-10 pts** se atrasar
+   - Assinatura ativa da Lição Teen: **+5 pts** se tiver · **-5 pts** se não tiver
+4. **3 Penalidades Diretas + Bônus do Debate Mensal:**
+   - Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo: **-75 pts**
+   - Faltou à Escola Sabatina sem justificativa: **-50 pts**
+   - Chegou atrasado ou não participou da discussão da sala: **-25 pts**
+   - Bônus por apresentar o tema sorteado no Debate Mensal com base bíblica e fontes oficiais: **+80 pts**
+5. **Catálogo Oficial de 5 Debates Mensais (Último Sábado do Mês — 1º Semestre 2027):**
+   - **27/02/2027 (Fev):** Sexualidade, Identidade e Homossexualidade
+   - **27/03/2027 (Mar):** Pornografia, Dopamina e Pureza da Mente
+   - **24/04/2027 (Abr):** Namoro Cristão e Sexo Fora do Casamento
+   - **29/05/2027 (Mai):** Drogas, Álcool e Cigarro Eletrônico (Vape)
+   - **26/06/2027 (Jun):** Temperança, Alimentação e Estilo de Vida
+   - Cada tema traz referências da **Bíblia**, links diretos verificados de **Ellen G. White (Centro White PDF)**, **Manual da Igreja 2025 / IASD**, **Ciência/Saúde** e **Vídeos**, além do roteiro de **25 minutos em sala** (Abertura 3 min · Exposição Inicial 8 min · Tréplica e Perguntas da Sala 9 min · Fechamento Pastoral 5 min).
+
+## Uso Seguro do Script `scripts/sync_supabase.js`
+- **Auditoria somente leitura (padrão — não grava nem sobrescreve nada):**
+  ```bash
+  node scripts/sync_supabase.js
+  ```
+  Exibe a contagem isolada por temporada (`Arquivo 2026`, `1ª Temp 2027`, `2ª Temp 2027` e `portal_debate_*`), registros sem `answers` e eventuais duplicatas.
+- **Simular enriquecimento de `answers` sem gravar (`--dry-run`):**
+  ```bash
+  node scripts/sync_supabase.js --enrich-cloud --dry-run
+  ```
+- **Aplicar enriquecimento de `answers` na nuvem:**
+  ```bash
+  node scripts/sync_supabase.js --enrich-cloud
+  ```
+- **Reimportar explicitamente o seed histórico de 2026 (somente quando necessário):**
+  ```bash
+  node scripts/sync_supabase.js --seed-2026
+  ```
+
+## Roteiro do Supabase (Zero Migração Obrigatória!)
+- **Para começar imediatamente:** Você **não precisa alterar nenhuma tabela nem apagar nada no Supabase**.
+  - A **1ª Temporada 2027** filtra `2027-02-06` a `2027-07-17`; a **2ª Temporada 2027** filtra `2027-07-24` a `2027-12-04`; e o **Arquivo 2026** isola automaticamente tudo com `date < '2027-02-06'` em modo somente leitura.
+  - Os sorteios da aba **Debates & Sorteio** são gravados na própria tabela `teen_scores` com `id = 'portal_debate_<YYYY-MM-DD>'`, aproveitando o isolamento nativo `portal_*` já existente — sincronizando ao vivo via Realtime em todos os celulares.
+- **Arquivamento físico opcional:** Se quiser copiar os registros de 2026 (`date < '2027-02-06'`) para uma tabela `teen_scores_archive_2026` com RLS somente leitura no banco, use o script em `sql/supabase_temporada_2027.sql` no SQL Editor do Supabase.

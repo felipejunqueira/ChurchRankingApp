@@ -80,6 +80,9 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
+const SEASON_2027_1_START = '2027-02-06';
+const SEASON_2027_2_START = '2027-07-24';
+
 async function auditCloudRows(apiKey = SUPABASE_KEY) {
   const getRes = await fetch(`${SUPABASE_URL}/rest/v1/teen_scores?select=*&order=date.desc,submitted_at.desc`, {
     method: 'GET',
@@ -98,7 +101,23 @@ async function auditCloudRows(apiKey = SUPABASE_KEY) {
   const byNameDate = new Map();
   const missingAnswers = [];
 
+  const seasons = {
+    '2026': 0,
+    '2027-1': 0,
+    '2027-2': 0,
+    portal_debate: portalRows.filter(r => String(r.id || '').startsWith('portal_debate_')).length
+  };
+
   for (const r of teenRows) {
+    const dateStr = String(r.date || '');
+    if (dateStr >= SEASON_2027_2_START) {
+      seasons['2027-2']++;
+    } else if (dateStr >= SEASON_2027_1_START) {
+      seasons['2027-1']++;
+    } else {
+      seasons['2026']++;
+    }
+
     const ans = Array.isArray(r.answers) ? r.answers : [];
     if (ans.length === 0) missingAnswers.push(r.id);
     const key = `${(r.name || '').trim().toLowerCase()}|${r.date}`;
@@ -110,7 +129,13 @@ async function auditCloudRows(apiKey = SUPABASE_KEY) {
     .filter(([, ids]) => ids.length > 1)
     .map(([key, ids]) => ({ key, ids }));
 
-  console.log(`Auditoria Supabase: ${teenRows.length} registros de adolescentes, ${portalRows.length} registros portal_ isolados.`);
+  console.log(`Auditoria Supabase (somente leitura): ${teenRows.length} registros de adolescentes, ${portalRows.length} registros portal_ isolados.`);
+  console.log(
+    `Resumo por temporada: Arquivo 2026 (< ${SEASON_2027_1_START})=${seasons['2026']} | ` +
+    `1ª Temp 2027 (${SEASON_2027_1_START}..2027-07-23)=${seasons['2027-1']} | ` +
+    `2ª Temp 2027 (>= ${SEASON_2027_2_START})=${seasons['2027-2']} | ` +
+    `Debates (portal_debate_*)=${seasons.portal_debate}`
+  );
   console.log(`Sem answers: ${missingAnswers.length}, Duplicatas (nome|data): ${duplicates.length}`);
 
   teenRows.slice(0, 10).forEach(r => {
@@ -127,6 +152,7 @@ async function auditCloudRows(apiKey = SUPABASE_KEY) {
     totalRows: rows.length,
     teenRows: teenRows.length,
     portalRows: portalRows.length,
+    seasons,
     missingAnswers,
     duplicates
   };
@@ -175,8 +201,10 @@ async function checkAndSync(apiKey = SUPABASE_KEY) {
   }
 }
 
-async function enrichExistingCloudRows(apiKey = SUPABASE_KEY) {
-  console.log('Buscando todos os registros atuais de adolescentes em teen_scores para migração/enriquecimento...');
+async function enrichExistingCloudRows(apiKey = SUPABASE_KEY, { dryRun = false } = {}) {
+  console.log(
+    `Buscando todos os registros atuais de adolescentes em teen_scores para migração/enriquecimento${dryRun ? ' [DRY-RUN — nenhuma alteração será gravada]' : ''}...`
+  );
   const getRes = await fetch(`${SUPABASE_URL}/rest/v1/teen_scores?select=*&id=not.ilike.portal_*&order=date.desc,submitted_at.desc`, {
     method: 'GET',
     headers: buildHeaders(apiKey)
@@ -230,6 +258,13 @@ async function enrichExistingCloudRows(apiKey = SUPABASE_KEY) {
       continue;
     }
 
+    if (dryRun) {
+      console.log(`  [DRY-RUN] Atualizaria ${row.id} (${row.date} | ${row.name}) [${kind}]`);
+      if (kind === 'sub') updatedSub++;
+      else updatedHist++;
+      continue;
+    }
+
     const patchRes = await fetch(
       `${SUPABASE_URL}/rest/v1/teen_scores?id=eq.${encodeURIComponent(row.id)}`,
       {
@@ -252,21 +287,26 @@ async function enrichExistingCloudRows(apiKey = SUPABASE_KEY) {
     else updatedHist++;
   }
 
-  console.log(`Migração concluída: ${updatedSub} detalhados reordenados, ${updatedHist} históricos enriquecidos, ${skipped} já atualizados.`);
-  return { ok: true, total: rows.length, updatedSub, updatedHist, skipped };
+  console.log(
+    `${dryRun ? '[DRY-RUN] Simulação concluída' : 'Migração concluída'}: ` +
+    `${updatedSub} detalhados reordenados, ${updatedHist} históricos enriquecidos, ${skipped} já atualizados.`
+  );
+  return { ok: true, dryRun, total: rows.length, updatedSub, updatedHist, skipped };
 }
 
 if (require.main === module) {
   (async () => {
-    if (cliFlags.has('--audit')) {
-      const result = await auditCloudRows(SUPABASE_KEY);
-      if (!result.ok) process.exit(1);
-    } else if (cliFlags.has('--enrich-cloud')) {
-      const result = await enrichExistingCloudRows(SUPABASE_KEY);
-      if (!result.ok) process.exit(1);
-    } else {
+    const dryRun = cliFlags.has('--dry-run');
+    if (cliFlags.has('--seed-2026')) {
       const ok = await checkAndSync(SUPABASE_KEY);
       if (!ok) process.exit(1);
+    } else if (cliFlags.has('--enrich-cloud')) {
+      const result = await enrichExistingCloudRows(SUPABASE_KEY, { dryRun });
+      if (!result.ok) process.exit(1);
+    } else {
+      // Execução padrão segura (somente leitura) — nunca sobrescreve dados na nuvem
+      const result = await auditCloudRows(SUPABASE_KEY);
+      if (!result.ok) process.exit(1);
     }
   })();
 }

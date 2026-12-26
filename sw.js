@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pontos-es-v39';
+const CACHE_NAME = 'pontos-es-v42';
 
 // Core files only — fonts load from network (or cache if already fetched)
 const CORE_ASSETS = [
@@ -11,8 +11,10 @@ const CORE_ASSETS = [
   './css/base.css',
   './css/components.css',
   './css/ranking.css',
+  './css/debates.css',
   './js/data.js',
   './js/db.js',
+  './js/debates.js',
   './js/ui.js',
   './js/app.js'
 ];
@@ -23,7 +25,6 @@ const FONT_ORIGINS = new Set([
   'https://fonts.gstatic.com'
 ]);
 
-// Install: force fresh fetch into new cache version
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -34,7 +35,6 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activate: remove old caches and claim clients immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -45,8 +45,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch: network-first for HTML/JS/CSS/manifest so updates apply on first load;
-// cache-first for static icons; never intercept Supabase API calls.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
@@ -92,18 +90,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only cache external font stylesheets/files; never cache Supabase API responses
   if (FONT_ORIGINS.has(url.origin)) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
-        fetch(event.request)
-          .then((response) => {
-            if (response && response.ok) {
-              cache.put(event.request, response.clone());
-            }
-            return response;
-          })
-          .catch(() => cache.match(event.request))
+        cache.match(event.request).then((cached) => {
+          const networkFetch = fetch(event.request)
+            .then((response) => {
+              if (response && response.ok) {
+                cache.put(event.request, response.clone());
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
       )
     );
   }

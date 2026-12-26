@@ -1,13 +1,40 @@
 /**
  * ─────────────────────────────────────────────────────────────
  * ESTADO CENTRALIZADO & UTILITÁRIOS DE AUDITORIA / WHATSAPP
+ * Temporada 2027 (1ª e 2ª Semestres) + Arquivo 2026
  * ─────────────────────────────────────────────────────────────
  */
 const APP_PUBLIC_URL = 'https://felipejunqueira.github.io/ChurchRankingApp/';
+const MIN_LAUNCH_DATE_2027 = '2027-02-06';
+
+function getInitialActiveSeason() {
+  if (typeof getDefaultActiveSeason === 'function') {
+    return getDefaultActiveSeason();
+  }
+  if (typeof SEASON_CONFIG !== 'undefined' && SEASON_CONFIG.activeSeason) {
+    return SEASON_CONFIG.activeSeason;
+  }
+  return '2027-1';
+}
+
+function getInitialLaunchDate() {
+  let candidate = '';
+  if (typeof getActiveLaunchDateISO === 'function') {
+    candidate = getActiveLaunchDateISO();
+  } else if (typeof getLocalDateISO === 'function') {
+    candidate = getLocalDateISO();
+  }
+  if (!candidate || candidate < MIN_LAUNCH_DATE_2027) {
+    return MIN_LAUNCH_DATE_2027;
+  }
+  return candidate;
+}
 
 const AppState = {
   answers: new Array(questions.length).fill(null),
   activeCategory: 'all',
+  activeSeason: getInitialActiveSeason(),
+  launchDate: getInitialLaunchDate(),
   selectedTeenName: '',
   isSubmitting: false,
   showAllHistory: false,
@@ -25,11 +52,50 @@ const AppState = {
   },
   calculateTotal() {
     return this.answers.reduce((acc, choice, idx) => {
-      return choice === 'yes' ? acc + questions[idx].value : acc;
+      const q = questions[idx];
+      if (!q) return acc;
+      if (choice === 'yes') return acc + Number(q.value || 0);
+      const noVal = Number(q.noValue || 0);
+      if (noVal < 0) return acc + noVal;
+      return acc;
     }, 0);
   },
   getYesCount() {
     return this.answers.filter(a => a === 'yes').length;
+  },
+  getPositiveYesCount() {
+    return this.answers.reduce((acc, choice, idx) => {
+      const q = questions[idx];
+      if (choice === 'yes' && q && !q.isPenalty && Number(q.value || 0) >= 0) {
+        return acc + 1;
+      }
+      return acc;
+    }, 0);
+  },
+  getPenaltyYesCount() {
+    return this.answers.reduce((acc, choice, idx) => {
+      const q = questions[idx];
+      if (choice === 'yes' && q && (q.isPenalty || Number(q.value || 0) < 0)) {
+        return acc + 1;
+      }
+      return acc;
+    }, 0);
+  },
+  getPendingMandatoryCount() {
+    return questions.reduce((acc, q, idx) => {
+      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] !== 'yes') {
+        return acc + 1;
+      }
+      return acc;
+    }, 0);
+  },
+  getPendingMandatoryPenalty() {
+    return questions.reduce((acc, q, idx) => {
+      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] !== 'yes') {
+        return acc + Number(q.noValue || 0);
+      }
+      return acc;
+    }, 0);
   },
   getNoCount() {
     return this.answers.filter(a => a === 'no').length;
@@ -62,6 +128,13 @@ function normalizeText(value) {
     .toLowerCase();
 }
 
+function getSignClass(num) {
+  const n = Number(num || 0);
+  if (n > 0) return ' is-positive';
+  if (n < 0) return ' is-negative';
+  return '';
+}
+
 function getTeenInitials(name) {
   const cleanName = String(name || '').trim();
   const matched = typeof REGISTERED_TEENS !== 'undefined' && Array.isArray(REGISTERED_TEENS)
@@ -82,8 +155,9 @@ function generateAuditCode(name, dateISO, total) {
   const parts = String(dateISO || '').split('-');
   const ddmm = parts.length === 3 ? `${parts[2]}${parts[1]}` : '0000';
   const initials = getTeenInitials(name);
-  const totalNum = Math.max(0, Math.round(Number(total || 0)));
-  return `#AUD-${ddmm}-${initials}-${totalNum}`;
+  const rawNum = Math.round(Number(total || 0));
+  const token = rawNum < 0 ? `N${Math.abs(rawNum)}` : String(rawNum);
+  return `#AUD-${ddmm}-${initials}-${token}`;
 }
 
 function getRecordAuditCode(sub) {
@@ -119,8 +193,10 @@ function getYesItems(sub) {
     .filter(a => a && (a.choice === 'yes' || a.escolha === 'SIM'))
     .map(a => ({
       index: typeof a.index === 'number' ? a.index : 999,
+      id: a.id || '',
       text: a.text || a.item || '',
       value: Number(a.value ?? a.pontos ?? 0),
+      noValue: Number(a.noValue ?? 0),
       category: a.category || a.categoria || ''
     }))
     .sort((a, b) => a.index - b.index);
@@ -134,12 +210,17 @@ function getNoItems(sub) {
       const esc = String(a.escolha || '').toUpperCase();
       return a.choice === 'no' || esc === 'NÃO' || esc === 'NAO';
     })
-    .map(a => ({
-      index: typeof a.index === 'number' ? a.index : 999,
-      text: a.text || a.item || '',
-      value: Number(a.value ?? a.pontos ?? 0),
-      category: a.category || a.categoria || ''
-    }))
+    .map(a => {
+      const resolvedNoValue = Number(a.noValue ?? (Number(a.pontos || 0) < 0 ? a.pontos : 0));
+      return {
+        index: typeof a.index === 'number' ? a.index : 999,
+        id: a.id || '',
+        text: a.text || a.item || '',
+        value: Number(a.value ?? a.pontos ?? 0),
+        noValue: resolvedNoValue,
+        category: a.category || a.categoria || ''
+      };
+    })
     .sort((a, b) => a.index - b.index);
 }
 
@@ -174,14 +255,30 @@ function formatSubmittedTimeBR(sub) {
   return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-function buildWhatsAppMessage({ name, date, total, yesItems = [], auditCode = '', isHistoric = false }) {
+function buildWhatsAppMessage({
+  name,
+  date,
+  total,
+  yesItems = [],
+  penaltyItems = null,
+  deductedNoItems = [],
+  auditCode = '',
+  isHistoric = false
+}) {
   const dateFormatted = formatDateBR(date);
   const totalNum = Number(total || 0);
+
+  const safeYes = Array.isArray(yesItems) ? yesItems : [];
+  const positiveItems = safeYes.filter(item => Number(item.value || 0) >= 0);
+  const resolvedPenalties = Array.isArray(penaltyItems)
+    ? penaltyItems
+    : safeYes.filter(item => Number(item.value || 0) < 0);
+  const resolvedDeductedNo = Array.isArray(deductedNoItems) ? deductedNoItems : [];
 
   let msg = `*ESCOLA SABATINA DOS ADOLESCENTES*\n`;
   msg += `*Adolescente:* ${name}\n`;
   msg += `*Data:* ${dateFormatted}\n`;
-  msg += `*Pontuação da semana:* +${totalNum} pontos\n`;
+  msg += `*Pontuação da semana:* ${formatSignedPoints(totalNum)} pontos\n`;
   if (auditCode) {
     msg += `*Código de Auditoria:* ${auditCode}\n`;
   }
@@ -189,13 +286,30 @@ function buildWhatsAppMessage({ name, date, total, yesItems = [], auditCode = ''
 
   if (isHistoric) {
     msg += `Registro histórico consolidado (anterior ao detalhamento por item).\n`;
-  } else if (yesItems.length > 0) {
-    msg += `*Atividades cumpridas (${yesItems.length} de ${questions.length} itens):*\n`;
-    yesItems.forEach((item, idx) => {
-      msg += `${idx + 1}. ${item.text} (+${item.value} pts)\n`;
-    });
   } else {
-    msg += `Nenhum item marcado nesta rodada (0 de ${questions.length} itens).\n`;
+    if (positiveItems.length > 0) {
+      msg += `*Atividades cumpridas (${positiveItems.length}):*\n`;
+      positiveItems.forEach((item, idx) => {
+        msg += `${idx + 1}. ${item.text} (${formatSignedPoints(item.value)} pts)\n`;
+      });
+    } else {
+      msg += `*Atividades cumpridas:* Nenhuma marcada.\n`;
+    }
+
+    if (resolvedDeductedNo.length > 0) {
+      msg += `\n*Obrigatórios não cumpridos (descontos):*\n`;
+      resolvedDeductedNo.forEach((item, idx) => {
+        const val = Number(item.noValue ?? item.value ?? 0);
+        msg += `${idx + 1}. ${item.text} (${formatSignedPoints(val)} pts)\n`;
+      });
+    }
+
+    if (resolvedPenalties.length > 0) {
+      msg += `\n*Penalidades aplicadas:*\n`;
+      resolvedPenalties.forEach((item, idx) => {
+        msg += `${idx + 1}. ${item.text} (${formatSignedPoints(item.value)} pts)\n`;
+      });
+    }
   }
 
   msg += `\nConferência e auditoria no Ranking:\n${APP_PUBLIC_URL}`;
@@ -245,6 +359,76 @@ function fallbackCopyText(text) {
 
 /**
  * ─────────────────────────────────────────────────────────────
+ * DATA DE LANÇAMENTO & TEMPORADA ATIVA (2027)
+ * ─────────────────────────────────────────────────────────────
+ */
+
+function getSelectedLaunchDateISO() {
+  const input = document.getElementById('scoreDateInput');
+  const raw = (input && input.value) ? input.value : AppState.launchDate;
+  if (!raw || raw < MIN_LAUNCH_DATE_2027) {
+    return getInitialLaunchDate();
+  }
+  return raw;
+}
+
+function getSeasonShortLabel(seasonId) {
+  if (typeof getSeasonMeta === 'function') {
+    const meta = getSeasonMeta(seasonId);
+    if (meta && (meta.shortLabel || meta.label)) {
+      return meta.shortLabel || meta.label;
+    }
+  }
+  if (seasonId === '2027-2') return '2ª Temp 2027';
+  if (seasonId === '2026') return 'Arquivo 2026';
+  return '1ª Temp 2027';
+}
+
+function updateScoreSeasonBadge(dateISO) {
+  const badge = document.getElementById('scoreSeasonBadge');
+  if (!badge) return;
+  const seasonId = typeof getSeasonForDate === 'function'
+    ? getSeasonForDate(dateISO)
+    : (dateISO >= '2027-07-24' ? '2027-2' : '2027-1');
+  badge.textContent = getSeasonShortLabel(seasonId);
+  badge.dataset.season = seasonId;
+}
+
+function initScoreDateControl() {
+  const input = document.getElementById('scoreDateInput');
+  const defaultDate = getInitialLaunchDate();
+  AppState.launchDate = defaultDate;
+
+  if (input) {
+    input.min = MIN_LAUNCH_DATE_2027;
+    if (!input.value || input.value < MIN_LAUNCH_DATE_2027) {
+      input.value = defaultDate;
+    } else {
+      AppState.launchDate = input.value;
+    }
+  }
+
+  updateScoreSeasonBadge(AppState.launchDate);
+  updateTodaySubmissionBanner();
+}
+
+function onScoreDateChange(val) {
+  const input = document.getElementById('scoreDateInput');
+  let nextDate = String(val || '').trim();
+
+  if (!nextDate || nextDate < MIN_LAUNCH_DATE_2027) {
+    nextDate = MIN_LAUNCH_DATE_2027;
+    if (input) input.value = nextDate;
+    showActionToast('Lançamentos permitidos apenas a partir de 06/02/2027 (Arquivo 2026 é somente leitura).');
+  }
+
+  AppState.launchDate = nextDate;
+  updateScoreSeasonBadge(nextDate);
+  updateTodaySubmissionBanner();
+}
+
+/**
+ * ─────────────────────────────────────────────────────────────
  * INTERFACE DO USUÁRIO & COMPONENTES VISUAIS
  * ─────────────────────────────────────────────────────────────
  */
@@ -259,6 +443,8 @@ function setupAutoDate() {
   if (displayEl) {
     displayEl.textContent = capitalized;
   }
+
+  initScoreDateControl();
 }
 
 function setupTeenSelector() {
@@ -475,14 +661,15 @@ function updateTodaySubmissionBanner() {
     return;
   }
 
-  const todayISO = getLocalDateISO();
-  const todayRec = findTeenRecordForDate(AppState.selectedTeenName, todayISO);
+  const targetDateISO = getSelectedLaunchDateISO();
+  const todayRec = findTeenRecordForDate(AppState.selectedTeenName, targetDateISO);
   if (!todayRec || isHistoricRecord(todayRec)) {
     banner.hidden = true;
     return;
   }
 
   const yesItems = getYesItems(todayRec);
+  const positiveCount = yesItems.filter(a => Number(a.value || 0) >= 0).length;
   const auditCode = getRecordAuditCode(todayRec);
   const waConfirmed = isRecordWhatsappConfirmed(todayRec);
 
@@ -491,43 +678,64 @@ function updateTodaySubmissionBanner() {
   const ptsEl = document.getElementById('todaySavedPts');
 
   if (titleEl) {
-    titleEl.textContent = `Lançamento de hoje salvo (${AppState.selectedTeenName})`;
+    titleEl.textContent = `Lançamento de ${formatDateBR(targetDateISO)} salvo (${AppState.selectedTeenName})`;
   }
   if (metaEl) {
     const parts = [
-      `${yesItems.length} de ${questions.length} atividades`,
+      `${positiveCount} ${positiveCount === 1 ? 'atividade' : 'atividades'}`,
       auditCode || null,
       waConfirmed ? '✓ WhatsApp confirmado' : 'Aguardando confirmação WhatsApp'
     ].filter(Boolean);
     metaEl.textContent = parts.join(' · ');
   }
   if (ptsEl) {
-    ptsEl.textContent = `+${Number(todayRec.total || 0)} pts`;
+    const tVal = Number(todayRec.total || 0);
+    ptsEl.textContent = `${formatSignedPoints(tVal)} pts`;
+    ptsEl.classList.toggle('is-positive', tVal > 0);
+    ptsEl.classList.toggle('is-negative', tVal < 0);
   }
 
   banner.hidden = false;
 }
 
+const updateTodayStatusBanner = updateTodaySubmissionBanner;
+
 function loadTodaySubmissionIntoForm() {
   if (!AppState.selectedTeenName) return;
-  const todayISO = getLocalDateISO();
-  const todayRec = findTeenRecordForDate(AppState.selectedTeenName, todayISO);
+  const targetDateISO = getSelectedLaunchDateISO();
+  const todayRec = findTeenRecordForDate(AppState.selectedTeenName, targetDateISO);
   if (!todayRec || isHistoricRecord(todayRec)) {
-    showActionToast('Nenhum lançamento detalhado encontrado para hoje.');
+    showActionToast(`Nenhum lançamento detalhado encontrado para ${formatDateBR(targetDateISO)}.`);
     return;
   }
 
+  AppState.reset();
   const answers = Array.isArray(todayRec.answers) ? todayRec.answers : [];
+  const usedExclusiveGroups = new Set();
+
   questions.forEach((q, idx) => {
     const targetText = normalizeText(q.text);
     const match = answers.find(a =>
-      a && normalizeText(a.text || a.item) === targetText
+      a && ((q.id && a.id && a.id === q.id) || normalizeText(a.text || a.item) === targetText)
     ) || answers.find(a =>
       a && !(a.text || a.item) && typeof a.index === 'number' && a.index === idx
     );
-    if (match) {
-      const isYes = match.choice === 'yes' || match.escolha === 'SIM';
-      AppState.setAnswer(idx, isYes ? 'yes' : 'no');
+
+    if (!match) {
+      AppState.setAnswer(idx, null);
+      return;
+    }
+
+    const isYes = match.choice === 'yes' || match.escolha === 'SIM';
+    if (isYes) {
+      if (q.exclusiveGroup) {
+        if (usedExclusiveGroups.has(q.exclusiveGroup)) {
+          AppState.setAnswer(idx, null);
+          return;
+        }
+        usedExclusiveGroups.add(q.exclusiveGroup);
+      }
+      AppState.setAnswer(idx, 'yes');
     } else {
       AppState.setAnswer(idx, 'no');
     }
@@ -536,18 +744,22 @@ function loadTodaySubmissionIntoForm() {
   buildQuestionsUI();
   updateTotal();
   updateProgress();
-  showActionToast(`Respostas de hoje de ${AppState.selectedTeenName} carregadas!`);
+  showActionToast(`Respostas de ${formatDateBR(targetDateISO)} de ${AppState.selectedTeenName} carregadas!`);
 }
 
 function viewSelectedTeenTodayInAudit() {
   if (!AppState.selectedTeenName) return;
   const targetName = AppState.selectedTeenName;
-  const todayISO = getLocalDateISO();
-  const todayRec = findTeenRecordForDate(targetName, todayISO);
+  const targetDateISO = getSelectedLaunchDateISO();
+  const todayRec = findTeenRecordForDate(targetName, targetDateISO);
+
+  if (typeof getSeasonForDate === 'function') {
+    AppState.activeSeason = getSeasonForDate(targetDateISO);
+  }
 
   switchTab('rank', { skipScrollTop: true });
   if (todayRec) {
-    const recKey = getRecordKey(todayRec, 0);
+    const recKey = getRecordKey(todayRec);
     AppState.recentSavedRecordId = recKey;
   }
   filterAuditByTeen(targetName);
@@ -577,9 +789,13 @@ function updateCategoryPillsCounts() {
     const baseLabel = cat === 'all'
       ? 'Todos'
       : (cat === 'Zelo' ? 'Zelo & Oferta' : cat);
-    btn.textContent = yesInCat > 0
-      ? `${baseLabel} (${matchingIndices.length} · ✓${yesInCat})`
-      : `${baseLabel} (${matchingIndices.length})`;
+
+    if (yesInCat > 0) {
+      const symbol = cat === 'Penalidades' ? '⚠' : '✓';
+      btn.textContent = `${baseLabel} (${matchingIndices.length} · ${symbol}${yesInCat})`;
+    } else {
+      btn.textContent = `${baseLabel} (${matchingIndices.length})`;
+    }
   });
 }
 
@@ -591,28 +807,54 @@ function buildQuestionsUI() {
   questions.forEach((q, i) => {
     const currentChoice = AppState.getAnswer(i);
     const isVisible = checkCategoryMatch(q, AppState.activeCategory);
+    const isPenalty = Boolean(q.isPenalty || Number(q.value || 0) < 0);
+    const isMandatory = Number(q.noValue || 0) < 0;
+    const badgeSignClass = getSignClass(q.value);
+
     const card = document.createElement('div');
-    card.className = 'question-card';
-    if (currentChoice === 'yes') card.classList.add('answered-yes');
-    if (currentChoice === 'no') card.classList.add('answered-no');
+    const cardClasses = ['question-card'];
+    if (isPenalty) cardClasses.push('is-penalty');
+    if (isMandatory) cardClasses.push('is-mandatory');
+    if (currentChoice === 'yes') cardClasses.push('answered-yes');
+    if (currentChoice === 'no') cardClasses.push('answered-no');
+    card.className = cardClasses.join(' ');
     card.id = `card-${i}`;
-    if (!isVisible) card.style.display = 'none';
+    card.hidden = !isVisible;
+
+    const mandatoryPillHtml = isMandatory
+      ? `<span class="q-mandatory-pill">Obrigatório (${formatSignedPoints(q.noValue)} se não)</span>`
+      : '';
 
     card.innerHTML = `
       <div class="q-top-row">
         <div class="q-body">
-          <span class="q-cat-tag">${escapeHtml(q.category)}</span>
+          <div class="q-tags-row">
+            <span class="q-cat-tag">${escapeHtml(q.category)}</span>
+            ${mandatoryPillHtml}
+          </div>
           <div class="q-text">${escapeHtml(q.text)}</div>
           ${q.note ? `<div class="q-note">${escapeHtml(q.note)}</div>` : ''}
         </div>
-        <span class="q-points-badge">+${q.value} pts</span>
+        <span class="q-points-badge${badgeSignClass}">${formatSignedPoints(q.value)} pts</span>
       </div>
       <div class="btn-group">
-        <button type="button" class="btn-choice btn-yes${currentChoice === 'yes' ? ' selected' : ''}" id="yes-${i}" onclick="answer(${i}, 'yes')">
-          Sim (+${q.value})
+        <button
+          type="button"
+          class="btn-choice btn-yes${currentChoice === 'yes' ? ' selected' : ''}"
+          id="yes-${i}"
+          aria-pressed="${currentChoice === 'yes' ? 'true' : 'false'}"
+          onclick="answer(${i}, 'yes')"
+        >
+          ${isPenalty ? `Aplicar (${formatSignedPoints(q.value)})` : `Sim (${formatSignedPoints(q.value)})`}
         </button>
-        <button type="button" class="btn-choice btn-no${currentChoice === 'no' ? ' selected' : ''}" id="no-${i}" onclick="answer(${i}, 'no')">
-          Não (0 pts)
+        <button
+          type="button"
+          class="btn-choice btn-no${currentChoice === 'no' ? ' selected' : ''}"
+          id="no-${i}"
+          aria-pressed="${currentChoice === 'no' ? 'true' : 'false'}"
+          onclick="answer(${i}, 'no')"
+        >
+          ${isMandatory ? `Não (${formatSignedPoints(q.noValue)} pts)` : 'Não (0 pts)'}
         </button>
       </div>
     `;
@@ -629,13 +871,16 @@ function checkCategoryMatch(question, filter) {
 
 function filterCategory(cat, btn) {
   AppState.activeCategory = cat;
-  document.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  document.querySelectorAll('.pill-btn').forEach(b => {
+    const isActive = btn ? b === btn : b.dataset.category === cat;
+    b.classList.toggle('active', isActive);
+    b.setAttribute('aria-pressed', String(isActive));
+  });
 
   questions.forEach((q, i) => {
     const card = document.getElementById(`card-${i}`);
     if (card) {
-      card.style.display = checkCategoryMatch(q, cat) ? 'flex' : 'none';
+      card.hidden = !checkCategoryMatch(q, cat);
     }
   });
 }
@@ -651,8 +896,14 @@ function answer(index, choice) {
         const otherCard = document.getElementById(`card-${otherIdx}`);
         const otherYes = document.getElementById(`yes-${otherIdx}`);
         const otherNo = document.getElementById(`no-${otherIdx}`);
-        if (otherYes) otherYes.classList.remove('selected');
-        if (otherNo) otherNo.classList.remove('selected');
+        if (otherYes) {
+          otherYes.classList.remove('selected');
+          otherYes.setAttribute('aria-pressed', 'false');
+        }
+        if (otherNo) {
+          otherNo.classList.remove('selected');
+          otherNo.setAttribute('aria-pressed', 'false');
+        }
         if (otherCard) {
           otherCard.classList.remove('answered-yes', 'answered-no');
         }
@@ -666,8 +917,14 @@ function answer(index, choice) {
   const yesBtn = document.getElementById(`yes-${index}`);
   const noBtn = document.getElementById(`no-${index}`);
 
-  if (yesBtn) yesBtn.classList.toggle('selected', choice === 'yes');
-  if (noBtn) noBtn.classList.toggle('selected', choice === 'no');
+  if (yesBtn) {
+    yesBtn.classList.toggle('selected', choice === 'yes');
+    yesBtn.setAttribute('aria-pressed', String(choice === 'yes'));
+  }
+  if (noBtn) {
+    noBtn.classList.toggle('selected', choice === 'no');
+    noBtn.setAttribute('aria-pressed', String(choice === 'no'));
+  }
 
   if (card) {
     card.classList.toggle('answered-yes', choice === 'yes');
@@ -684,30 +941,38 @@ function updateStickySummary() {
   const textEl = document.getElementById('selectedItemsText');
   if (!badge || !textEl) return;
 
-  const yesCount = AppState.getYesCount();
-  const answered = AppState.getAnsweredCount();
+  const posYes = AppState.getPositiveYesCount();
+  const penYes = AppState.getPenaltyYesCount();
+  const pendingMand = AppState.getPendingMandatoryCount();
+  const pendingMandPts = AppState.getPendingMandatoryPenalty();
 
-  badge.classList.toggle('has-items', yesCount > 0);
-  if (yesCount === 0) {
-    textEl.textContent = answered > 0
-      ? `0 atividades marcadas (${answered}/${questions.length})`
-      : '0 atividades marcadas';
-  } else if (yesCount === 1) {
-    textEl.textContent = `1 atividade marcada (${answered}/${questions.length})`;
-  } else {
-    textEl.textContent = `${yesCount} atividades marcadas (${answered}/${questions.length})`;
+  badge.classList.toggle('has-items', posYes > 0);
+  badge.classList.toggle('has-penalties', penYes > 0 || pendingMand > 0);
+
+  const parts = [
+    `${posYes} ${posYes === 1 ? 'atividade' : 'atividades'}`
+  ];
+  if (penYes > 0) {
+    parts.push(`${penYes} ${penYes === 1 ? 'penalidade' : 'penalidades'}`);
   }
+  if (pendingMand > 0) {
+    parts.push(`${pendingMand} obrig. (${formatSignedPoints(pendingMandPts)} pts)`);
+  }
+
+  textEl.textContent = parts.join(' · ');
 }
 
 function updateTotal() {
   const total = AppState.calculateTotal();
   const el = document.getElementById('totalScore');
   if (el) {
-    el.textContent = `${total} pts`;
+    el.textContent = `${formatSignedPoints(total)} pts`;
+    el.classList.toggle('is-positive', total > 0);
+    el.classList.toggle('is-negative', total < 0);
     if (typeof el.animate === 'function') {
       el.animate([
         { transform: 'scale(1)' },
-        { transform: 'scale(1.16)' },
+        { transform: 'scale(1.12)' },
         { transform: 'scale(1)' }
       ], {
         duration: 210,
@@ -720,74 +985,133 @@ function updateTotal() {
 
 function updateProgress() {
   const answered = AppState.getAnsweredCount();
-  const yesCount = AppState.getYesCount();
+  const posYes = AppState.getPositiveYesCount();
+  const penYes = AppState.getPenaltyYesCount();
   const noCount = AppState.getNoCount();
+  const pendingMand = AppState.getPendingMandatoryCount();
+  const pendingMandPts = AppState.getPendingMandatoryPenalty();
   const blankCount = Math.max(0, questions.length - answered);
   const total = questions.length;
-  const pct = Math.round((answered / total) * 100);
+  const pct = total > 0 ? Math.round((answered / total) * 100) : 0;
 
   const label = document.getElementById('progressText');
   const fill = document.getElementById('progressFill');
+  const track = document.querySelector('.progress-track');
   const breakdown = document.getElementById('progressBreakdown');
 
   if (label) label.textContent = `${answered} de ${total} (${pct}%)`;
   if (fill) fill.style.width = `${pct}%`;
+  if (track) track.setAttribute('aria-valuenow', String(pct));
 
   if (breakdown) {
-    breakdown.innerHTML = `
-      <span class="breakdown-chip yes">${yesCount} Sim</span>
-      <span class="breakdown-chip no">${noCount} Não</span>
-      <span class="breakdown-chip blank">${blankCount} em branco (contam como Não)</span>
-    `;
+    const chips = [
+      `<span class="breakdown-chip yes">${posYes} Sim</span>`
+    ];
+    if (penYes > 0) {
+      chips.push(`<span class="breakdown-chip penalty">${penYes} ${penYes === 1 ? 'Penalidade' : 'Penalidades'}</span>`);
+    }
+    chips.push(`<span class="breakdown-chip no">${noCount} Não</span>`);
+    if (pendingMand > 0) {
+      chips.push(
+        `<span class="breakdown-chip mandatory-pending">${pendingMand} ${pendingMand === 1 ? 'obrigatório pendente' : 'obrigatórios pendentes'} (${formatSignedPoints(pendingMandPts)} pts)</span>`
+      );
+    }
+    chips.push(`<span class="breakdown-chip blank">${blankCount} em branco</span>`);
+    breakdown.innerHTML = chips.join('');
   }
 
   updateStickySummary();
 }
 
-function resetAll() {
-  if (AppState.hasAnyAnswer()) {
-    if (!confirm('Deseja zerar as respostas da pontuação atual?')) return;
-  }
+function resetForm() {
   AppState.reset();
   buildQuestionsUI();
   updateTotal();
   updateProgress();
 }
 
+function resetAll() {
+  if (AppState.hasAnyAnswer()) {
+    if (!confirm('Deseja zerar as respostas da pontuação atual?')) return;
+  }
+  resetForm();
+}
+
+function normalizeSeasonId(season) {
+  if (season === '2026' || season === '2027-1' || season === '2027-2') {
+    return season;
+  }
+  return getInitialActiveSeason();
+}
+
+function setRankingSeason(season) {
+  const resolved = normalizeSeasonId(season);
+  AppState.activeSeason = resolved;
+  AppState.auditDate = 'all';
+  AppState.auditQuickFilter = 'all';
+  AppState.expandedAuditKeys.clear();
+  const dateSelect = document.getElementById('auditDateFilter');
+  if (dateSelect) dateSelect.value = 'all';
+  renderRanking();
+}
+
 function switchTab(tab, options = {}) {
   const isScore = tab === 'score';
+  const isDebates = tab === 'debates';
+  const isRank = tab === 'rank';
 
   const tabScore = document.getElementById('tabScore');
+  const tabDebates = document.getElementById('tabDebates');
   const tabRank = document.getElementById('tabRank');
   const tabScoreBtn = document.getElementById('tabScoreBtn');
+  const tabDebatesBtn = document.getElementById('tabDebatesBtn');
   const tabRankBtn = document.getElementById('tabRankBtn');
   const stickyBar = document.getElementById('stickyBar');
 
-  document.body.classList.toggle('tab-rank-active', !isScore);
+  document.body.classList.toggle('tab-rank-active', isRank);
+  document.body.classList.toggle('tab-debates-active', isDebates);
 
   if (tabScore) {
     tabScore.classList.toggle('active', isScore);
     tabScore.hidden = !isScore;
   }
+  if (tabDebates) {
+    tabDebates.classList.toggle('active', isDebates);
+    tabDebates.hidden = !isDebates;
+  }
   if (tabRank) {
-    tabRank.classList.toggle('active', !isScore);
-    tabRank.hidden = isScore;
+    tabRank.classList.toggle('active', isRank);
+    tabRank.hidden = !isRank;
   }
 
   if (tabScoreBtn) {
     tabScoreBtn.classList.toggle('active', isScore);
     tabScoreBtn.setAttribute('aria-selected', String(isScore));
+    tabScoreBtn.tabIndex = isScore ? 0 : -1;
+  }
+  if (tabDebatesBtn) {
+    tabDebatesBtn.classList.toggle('active', isDebates);
+    tabDebatesBtn.setAttribute('aria-selected', String(isDebates));
+    tabDebatesBtn.tabIndex = isDebates ? 0 : -1;
   }
   if (tabRankBtn) {
-    tabRankBtn.classList.toggle('active', !isScore);
-    tabRankBtn.setAttribute('aria-selected', String(!isScore));
+    tabRankBtn.classList.toggle('active', isRank);
+    tabRankBtn.setAttribute('aria-selected', String(isRank));
+    tabRankBtn.tabIndex = isRank ? 0 : -1;
   }
 
-  if (stickyBar) stickyBar.style.display = isScore ? 'block' : 'none';
+  if (stickyBar) {
+    stickyBar.hidden = !isScore;
+  }
 
-  if (!isScore) {
+  if (isRank) {
     AppState.expandedAuditKeys.clear();
     renderRanking();
+    if (!options.skipScrollTop) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  } else if (isDebates) {
+    if (typeof renderDebatesTab === 'function') renderDebatesTab();
     if (!options.skipScrollTop) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -795,6 +1119,40 @@ function switchTab(tab, options = {}) {
     updateTodaySubmissionBanner();
   }
 }
+
+function setupTabKeyboardNavigation() {
+  const tablist = document.querySelector('[role="tablist"]');
+  if (!tablist || tablist.dataset.kbBound) return;
+  tablist.dataset.kbBound = 'true';
+
+  const tabMap = [
+    { id: 'tabScoreBtn', name: 'score' },
+    { id: 'tabDebatesBtn', name: 'debates' },
+    { id: 'tabRankBtn', name: 'rank' }
+  ];
+
+  tablist.addEventListener('keydown', (e) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+
+    const currentIdx = tabMap.findIndex(t => document.getElementById(t.id) === document.activeElement);
+    if (currentIdx === -1) return;
+
+    e.preventDefault();
+    let nextIdx = currentIdx;
+    if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % tabMap.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + tabMap.length) % tabMap.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabMap.length - 1;
+
+    const target = tabMap[nextIdx];
+    const targetBtn = document.getElementById(target.id);
+    switchTab(target.name, { skipScrollTop: true });
+    if (targetBtn) targetBtn.focus();
+  });
+}
+
+document.addEventListener('DOMContentLoaded', setupTabKeyboardNavigation);
 
 function scrollToRankSection(sectionId, btnEl) {
   document.querySelectorAll('.rank-quick-btn').forEach(b => b.classList.remove('active'));
@@ -805,24 +1163,100 @@ function scrollToRankSection(sectionId, btnEl) {
   }
 }
 
-function getRecordKey(sub, idx) {
-  if (sub && sub.id) return String(sub.id);
-  return `${sub?.date || ''}_${normalizeText(sub?.name)}_${idx}`;
+function getRecordKey(sub) {
+  if (!sub) return '';
+  if (sub.id) return String(sub.id);
+  return [
+    normalizeText(sub.name),
+    sub.date || '',
+    sub.submittedAt || sub.submitted_at || '',
+    Number(sub.total || 0)
+  ].join('|');
 }
 
-function getSortedAllRecords() {
-  return [...TeenDB.getAll()].sort((a, b) => {
+function getSortedAllRecords(season = AppState.activeSeason) {
+  const base = typeof TeenDB.getAllBySeason === 'function' ? TeenDB.getAllBySeason(season) : TeenDB.getAll();
+  return [...base].sort((a, b) => {
     const dCmp = (b.date || '').localeCompare(a.date || '');
     if (dCmp !== 0) return dCmp;
-    const tCmp = (b.submitted_at || b.submittedAt || '').localeCompare(a.submitted_at || a.submittedAt || '');
-    if (tCmp !== 0) return tCmp;
+    const msA = Date.parse(a.submittedAt || a.submitted_at || a.date || 0) || 0;
+    const msB = Date.parse(b.submittedAt || b.submitted_at || b.date || 0) || 0;
+    if (msB !== msA) return msB - msA;
     return (a.name || '').localeCompare(b.name || '', 'pt-BR');
   });
 }
 
+function getSeasonHeadingText(season) {
+  if (season === '2026') {
+    return 'Classificação Geral — Arquivo 2026 (Somente Leitura)';
+  }
+  if (season === '2027-2') {
+    return 'Classificação Geral — 2ª Temporada 2027 (24/07 a 04/12)';
+  }
+  return 'Classificação Geral — 1ª Temporada 2027 (06/02 a 17/07)';
+}
+
+function buildGoalProgressHtml(totalPoints) {
+  const prizeMin = (typeof RANKING_GOALS !== 'undefined' && Number(RANKING_GOALS.prizeMin)) ? Number(RANKING_GOALS.prizeMin) : 2000;
+  const specialMin = (typeof RANKING_GOALS !== 'undefined' && Number(RANKING_GOALS.specialEventMin)) ? Number(RANKING_GOALS.specialEventMin) : 5000;
+  const pts = Number(totalPoints || 0);
+  const clampedPts = Math.max(0, pts);
+  const pct = Math.min(100, Math.round((clampedPts / specialMin) * 100));
+  const milestonePct = Math.round((prizeMin / specialMin) * 100);
+
+  let statusText = '';
+  let statusClass = '';
+  if (pts >= specialMin) {
+    statusText = 'Meta 5k atingida!';
+    statusClass = ' is-special';
+  } else if (pts >= prizeMin) {
+    statusText = `Meta 2k atingida! · Faltam ${(specialMin - pts).toLocaleString('pt-BR')} pts p/ 5k`;
+    statusClass = ' is-prize';
+  } else {
+    statusText = `Faltam ${(prizeMin - pts).toLocaleString('pt-BR')} pts p/ 2k`;
+  }
+
+  return `
+    <div class="goal-progress-wrap">
+      <div class="goal-track" aria-hidden="true">
+        <div class="goal-fill${statusClass}" style="width: ${pct}%"></div>
+        <div class="goal-milestone-marker" style="left: ${milestonePct}%" title="Meta Top 3: ${prizeMin.toLocaleString('pt-BR')} pts"></div>
+      </div>
+      <div class="goal-meta-row">
+        <span class="goal-status-badge${statusClass}">${escapeHtml(statusText)}</span>
+        <span class="goal-scale-label">2k / 5k pts</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderRanking() {
-  const leaderboard = TeenDB.getLeaderboard();
-  const allRecords = getSortedAllRecords();
+  const season = normalizeSeasonId(AppState.activeSeason);
+  AppState.activeSeason = season;
+
+  document.querySelectorAll('.season-btn[data-season]').forEach(btn => {
+    const isActive = btn.dataset.season === season;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+
+  const readOnlyBanner = document.getElementById('seasonReadOnlyBanner');
+  if (readOnlyBanner) {
+    readOnlyBanner.hidden = (season !== '2026');
+  }
+
+  const goalsCard = document.getElementById('rankingGoalsCard');
+  if (goalsCard) {
+    goalsCard.hidden = (season === '2026');
+  }
+
+  const headingEl = document.getElementById('rankingHeadingTitle');
+  if (headingEl) {
+    headingEl.textContent = getSeasonHeadingText(season);
+  }
+
+  const leaderboard = TeenDB.getLeaderboard(season);
+  const allRecords = getSortedAllRecords(season);
   const podium = document.getElementById('podiumArea');
   const list = document.getElementById('leaderboardList');
   const tabCountPill = document.getElementById('tabAuditCountPill');
@@ -842,9 +1276,8 @@ function renderRanking() {
     if (list) {
       list.innerHTML = `
         <div class="empty-ranking">
-          
           <h4 class="empty-ranking-title">Nenhum ponto registrado ainda</h4>
-          <p class="empty-ranking-desc">Preencha sua pontuação na aba anterior e salve para inaugurar o ranking!</p>
+          <p class="empty-ranking-desc">Preencha sua pontuação na aba anterior e salve para inaugurar o ranking desta temporada!</p>
         </div>
       `;
     }
@@ -869,13 +1302,14 @@ function renderRanking() {
       if (!user) {
         return `<div class="podium-spot ${spotClass} empty-spot" aria-hidden="true"></div>`;
       }
+      const pts = Number(user.totalPoints || 0);
       return `
         <button type="button" class="podium-spot ${spotClass}" data-teen-name="${escapeHtml(user.name)}" title="Ver lançamentos de ${escapeHtml(user.name)} na auditoria">
           <div class="podium-avatar">
             ${medal}
           </div>
           <div class="podium-name">${escapeHtml(user.name)}</div>
-          <div class="podium-pts">${Number(user.totalPoints || 0).toLocaleString('pt-BR')} pts</div>
+          <div class="podium-pts${getSignClass(pts)}">${formatSignedPoints(pts)} pts</div>
           <div class="podium-sub">${user.count} ${user.count === 1 ? 'envio' : 'envios'}</div>
           <div class="podium-pillar">${rankNum}</div>
         </button>
@@ -908,12 +1342,24 @@ function renderRanking() {
       const latestRec = latestByTeen.get(normalizeText(user.name));
       let latestBadgeHtml = '';
       if (latestRec) {
-        const latestYes = getYesItems(latestRec).length;
+        const latestPos = getYesItems(latestRec).filter(a => Number(a.value || 0) >= 0).length;
         const latestTag = isHistoricRecord(latestRec)
-          ? `Último: ${formatDateBR(latestRec.date)} (+${Number(latestRec.total || 0)})`
-          : `Último: ${formatDateBR(latestRec.date)} (+${Number(latestRec.total || 0)} · ${latestYes} ${latestYes === 1 ? 'item' : 'itens'})`;
+          ? `Último: ${formatDateBR(latestRec.date)} (${formatSignedPoints(latestRec.total)})`
+          : `Último: ${formatDateBR(latestRec.date)} (${formatSignedPoints(latestRec.total)} · ${latestPos} ${latestPos === 1 ? 'item' : 'itens'})`;
         latestBadgeHtml = `<span class="leader-latest-pill">${escapeHtml(latestTag)}</span>`;
       }
+
+      const visits = Number(user.nonAdventistVisits || 0);
+      const directions = Number(user.esDirections || 0);
+      const tieTags = [];
+      if (visits > 0) tieTags.push(`<span class="leader-tiebreaker-tag">Visitas: ${visits}</span>`);
+      if (directions > 0) tieTags.push(`<span class="leader-tiebreaker-tag">Direções ES: ${directions}</span>`);
+      const tieBreakerHtml = tieTags.length > 0
+        ? `<div class="leader-tiebreakers">${tieTags.join('')}</div>`
+        : '';
+
+      const pts = Number(user.totalPoints || 0);
+      const goalBarHtml = season !== '2026' ? buildGoalProgressHtml(pts) : '';
 
       row.innerHTML = `
         <div class="leader-rank ${rankClass}">${medal}</div>
@@ -924,9 +1370,11 @@ function renderRanking() {
             <span>${user.count} ${user.count === 1 ? 'lançamento' : 'lançamentos'}</span>
             ${latestBadgeHtml}
           </div>
+          ${tieBreakerHtml}
+          ${goalBarHtml}
         </div>
         <div class="leader-right">
-          <span class="leader-score">${Number(user.totalPoints || 0).toLocaleString('pt-BR')} pts</span>
+          <span class="leader-score${getSignClass(pts)}">${formatSignedPoints(pts)} pts</span>
           <span class="leader-audit-hint">Respostas</span>
         </div>
       `;
@@ -969,7 +1417,9 @@ function populateAuditDateOptions(allRecords) {
 
 function syncQuickFilterChipsUI() {
   document.querySelectorAll('#auditQuickChips .audit-qchip[data-qfilter]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.qfilter === AppState.auditQuickFilter);
+    const isActive = btn.dataset.qfilter === AppState.auditQuickFilter;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
   });
 }
 
@@ -1018,7 +1468,7 @@ function toggleExpandAllAudit() {
   const isFiltered = Boolean(normalizeText(AppState.auditSearch)) || AppState.auditDate !== 'all' || AppState.auditQuickFilter !== 'all';
   const limit = (AppState.showAllHistory || isFiltered) ? filtered.length : 25;
   const visible = filtered.slice(0, limit);
-  const visibleKeys = visible.map((sub, idx) => getRecordKey(sub, idx));
+  const visibleKeys = visible.map(sub => getRecordKey(sub));
   const allExpanded = visibleKeys.length > 0 && visibleKeys.every(k => AppState.expandedAuditKeys.has(k));
 
   if (allExpanded) {
@@ -1081,8 +1531,11 @@ function renderAuditHistory(preloadedAll) {
         ${isFiltered ? '<button type="button" class="btn-clear-audit-filter" style="margin-top:8px;" onclick="clearAuditFilters()">Mostrar todos os lançamentos</button>' : ''}
       </div>
     `;
-    if (toggleWrap) toggleWrap.style.display = 'none';
-    if (expandAllBtn) expandAllBtn.disabled = true;
+    if (toggleWrap) toggleWrap.hidden = true;
+    if (expandAllBtn) {
+      expandAllBtn.disabled = true;
+      expandAllBtn.setAttribute('aria-pressed', 'false');
+    }
     return;
   }
 
@@ -1091,8 +1544,9 @@ function renderAuditHistory(preloadedAll) {
 
   if (expandAllBtn) {
     expandAllBtn.disabled = false;
-    const allExpanded = itemsToShow.every((sub, idx) => AppState.expandedAuditKeys.has(getRecordKey(sub, idx)));
+    const allExpanded = itemsToShow.every(sub => AppState.expandedAuditKeys.has(getRecordKey(sub)));
     expandAllBtn.textContent = allExpanded ? '▴ Recolher visíveis' : '▾ Expandir visíveis';
+    expandAllBtn.setAttribute('aria-pressed', String(allExpanded));
   }
 
   const dateGroupCounts = {};
@@ -1105,11 +1559,17 @@ function renderAuditHistory(preloadedAll) {
   const todayISO = getLocalDateISO();
 
   itemsToShow.forEach((sub, idx) => {
-    const recKey = getRecordKey(sub, idx);
+    const recKey = getRecordKey(sub);
+    const bodyId = `audit-card-body-${idx}`;
     const isExpanded = AppState.expandedAuditKeys.has(recKey);
     const isNew = Boolean(AppState.recentSavedRecordId && AppState.recentSavedRecordId === recKey);
     const yesItems = getYesItems(sub);
     const noItems = getNoItems(sub);
+    const positiveYesItems = yesItems.filter(a => Number(a.value || 0) >= 0);
+    const penaltyItems = yesItems.filter(a => Number(a.value || 0) < 0);
+    const deductedNoItems = noItems.filter(a => Number(a.noValue || 0) < 0);
+    const zeroNoItems = noItems.filter(a => Number(a.noValue || 0) === 0);
+
     const historic = isHistoricRecord(sub);
     const auditCode = getRecordAuditCode(sub);
     const waConfirmed = isRecordWhatsappConfirmed(sub);
@@ -1129,16 +1589,20 @@ function renderAuditHistory(preloadedAll) {
       recent.appendChild(groupHeader);
     }
 
-    const computedSum = yesItems.reduce((acc, item) => acc + Number(item.value || 0), 0);
+    const computedSum =
+      yesItems.reduce((acc, item) => acc + Number(item.value || 0), 0) +
+      noItems.reduce((acc, item) => acc + Number(item.noValue || 0), 0);
     const totalNum = Number(sub.total || 0);
-    const hasSumMismatch = !historic && yesItems.length > 0 && computedSum !== totalNum;
+    const hasSumMismatch = !historic && (yesItems.length > 0 || deductedNoItems.length > 0) && computedSum !== totalNum;
 
     const shareAuditCode = auditCode || (!historic ? generateAuditCode(sub.name, sub.date, sub.total) : '');
     const waUrl = buildWhatsAppShareUrl({
       name: sub.name,
       date: sub.date,
       total: sub.total,
-      yesItems,
+      yesItems: positiveYesItems,
+      penaltyItems,
+      deductedNoItems,
       auditCode: shareAuditCode,
       isHistoric: historic
     });
@@ -1146,7 +1610,9 @@ function renderAuditHistory(preloadedAll) {
     const badgesHtml = historic
       ? `<span class="audit-pill historic">Histórico consolidado</span>`
       : `
-        <span class="audit-pill items-count">${yesItems.length} de ${questions.length} Sim</span>
+        <span class="audit-pill items-count">${positiveYesItems.length} Sim</span>
+        ${deductedNoItems.length > 0 ? `<span class="audit-pill integrity-warn is-negative">${deductedNoItems.length} obrig. não cumprido${deductedNoItems.length === 1 ? '' : 's'}</span>` : ''}
+        ${penaltyItems.length > 0 ? `<span class="audit-pill integrity-warn is-negative">${penaltyItems.length} penalidade${penaltyItems.length === 1 ? '' : 's'}</span>` : ''}
         <span class="audit-pill ${waConfirmed ? 'wa-ok' : 'wa-pending'}">
           ${waConfirmed ? '✓ WhatsApp confirmado' : 'Aguardando WhatsApp'}
         </span>
@@ -1154,56 +1620,110 @@ function renderAuditHistory(preloadedAll) {
       `;
 
     let previewHtml = '';
-    if (!historic && yesItems.length > 0) {
-      const topPreview = yesItems.slice(0, 3).map(it =>
-        `<span class="audit-preview-chip">✓ ${escapeHtml(it.text)} (+${Number(it.value || 0)})</span>`
-      ).join('');
-      const rem = yesItems.length - 3;
-      const moreChip = rem > 0 ? `<span class="audit-preview-chip more">+${rem} mais</span>` : '';
-      previewHtml = `<div class="audit-preview-strip">${topPreview}${moreChip}</div>`;
+    if (!historic) {
+      const previewChips = [
+        ...positiveYesItems.map(it => ({ icon: '✓', text: it.text, pts: Number(it.value || 0), cls: 'is-positive' })),
+        ...deductedNoItems.map(it => ({ icon: '!', text: it.text, pts: Number(it.noValue || 0), cls: 'is-negative' })),
+        ...penaltyItems.map(it => ({ icon: '✕', text: it.text, pts: Number(it.value || 0), cls: 'is-negative' }))
+      ];
+      if (previewChips.length > 0) {
+        const topPreview = previewChips.slice(0, 3).map(it =>
+          `<span class="audit-preview-chip ${it.cls}">${it.icon} ${escapeHtml(it.text)} (${formatSignedPoints(it.pts)})</span>`
+        ).join('');
+        const rem = previewChips.length - 3;
+        const moreChip = rem > 0 ? `<span class="audit-preview-chip more">+${rem} mais</span>` : '';
+        previewHtml = `<div class="audit-preview-strip">${topPreview}${moreChip}</div>`;
+      }
     }
 
     let bodyContent = '';
     if (historic) {
       bodyContent = `<p class="audit-historic-note">Registro histórico consolidado (anterior ao detalhamento item a item).</p>`;
     } else {
-      const metaSummaryText = `${yesItems.length} marcadas (Sim) · ${noItems.length} não marcadas (Não)${timeStr ? ` · Enviado às ${timeStr}` : ''}`;
-      const integrityHtml = hasSumMismatch
-        ? `<span class="audit-integrity-warn">Soma dos itens (${computedSum}) ≠ ${totalNum} pts</span>`
-        : `<span class="audit-integrity-ok">✓ Soma conferida: +${totalNum} pts</span>`;
+      const metaParts = [
+        `${positiveYesItems.length} cumpridas`,
+        deductedNoItems.length > 0 ? `${deductedNoItems.length} obrig. pendentes` : null,
+        penaltyItems.length > 0 ? `${penaltyItems.length} penalidades` : null,
+        timeStr ? `Enviado às ${timeStr}` : null
+      ].filter(Boolean);
+      const metaSummaryText = metaParts.join(' · ');
 
-      const yesListHtml = yesItems.length > 0
+      const integrityHtml = hasSumMismatch
+        ? `<span class="audit-integrity-warn">Soma dos itens (${formatSignedPoints(computedSum)}) ≠ ${formatSignedPoints(totalNum)} pts</span>`
+        : `<span class="audit-integrity-ok">✓ Soma conferida: ${formatSignedPoints(totalNum)} pts</span>`;
+
+      const yesListHtml = positiveYesItems.length > 0
         ? `
-          <div class="audit-section-title">Atividades Cumpridas (${yesItems.length} de ${questions.length})</div>
+          <div class="audit-section-title">Atividades Cumpridas (${positiveYesItems.length})</div>
           <ul class="audit-answers-list">
-            ${yesItems.map(item => `
+            ${positiveYesItems.map(item => `
               <li>
                 <span class="audit-ans-left">
-                  <span class="audit-ans-check" aria-hidden="true">✓</span>
+                  <span class="audit-ans-check is-positive" aria-hidden="true">✓</span>
                   <span class="audit-ans-text-wrap">
                     ${item.category ? `<span class="audit-ans-cat">${escapeHtml(item.category)}</span>` : ''}
                     <span>${escapeHtml(item.text)}</span>
                   </span>
                 </span>
-                <span class="audit-ans-pts">+${Number(item.value || 0)} pts</span>
+                <span class="audit-ans-pts${getSignClass(item.value)}">${formatSignedPoints(item.value)} pts</span>
               </li>
             `).join('')}
           </ul>
         `
-        : `<p class="audit-historic-note">Nenhum item marcado como "Sim" nesta rodada (0 de ${questions.length} itens).</p>`;
+        : `<p class="audit-historic-note">Nenhuma atividade positiva marcada nesta rodada.</p>`;
 
-      const noDetailsHtml = noItems.length > 0
+      const deductedNoListHtml = deductedNoItems.length > 0
+        ? `
+          <div class="audit-section-title is-negative">Obrigatórios não cumpridos — Descontos (${deductedNoItems.length})</div>
+          <ul class="audit-answers-list audit-deductions-list">
+            ${deductedNoItems.map(item => `
+              <li class="is-negative">
+                <span class="audit-ans-left">
+                  <span class="audit-ans-check is-negative" aria-hidden="true">!</span>
+                  <span class="audit-ans-text-wrap">
+                    ${item.category ? `<span class="audit-ans-cat">${escapeHtml(item.category)}</span>` : ''}
+                    <span>${escapeHtml(item.text)}</span>
+                  </span>
+                </span>
+                <span class="audit-ans-pts is-negative">${formatSignedPoints(item.noValue)} pts</span>
+              </li>
+            `).join('')}
+          </ul>
+        `
+        : '';
+
+      const penaltyListHtml = penaltyItems.length > 0
+        ? `
+          <div class="audit-section-title is-negative">Penalidades Aplicadas (${penaltyItems.length})</div>
+          <ul class="audit-answers-list audit-penalties-list">
+            ${penaltyItems.map(item => `
+              <li class="is-negative">
+                <span class="audit-ans-left">
+                  <span class="audit-ans-check is-negative" aria-hidden="true">✕</span>
+                  <span class="audit-ans-text-wrap">
+                    ${item.category ? `<span class="audit-ans-cat">${escapeHtml(item.category)}</span>` : ''}
+                    <span>${escapeHtml(item.text)}</span>
+                  </span>
+                </span>
+                <span class="audit-ans-pts is-negative">${formatSignedPoints(item.value)} pts</span>
+              </li>
+            `).join('')}
+          </ul>
+        `
+        : '';
+
+      const noDetailsHtml = zeroNoItems.length > 0
         ? `
           <details class="audit-no-details">
             <summary class="audit-no-summary">
-              <span>Ver itens não marcados (${noItems.length} itens como Não)</span>
+              <span>Ver outros itens não marcados (${zeroNoItems.length} itens sem desconto)</span>
               <span>▾</span>
             </summary>
             <ul class="audit-no-list">
-              ${noItems.map(item => `
+              ${zeroNoItems.map(item => `
                 <li>
                   <span>${item.category ? `<strong>[${escapeHtml(item.category)}]</strong> ` : ''}${escapeHtml(item.text)}</span>
-                  <span class="audit-no-pts">Não (0 pts)</span>
+                  <span class="audit-no-pts">Não (${formatSignedPoints(0)} pts)</span>
                 </li>
               `).join('')}
             </ul>
@@ -1217,6 +1737,8 @@ function renderAuditHistory(preloadedAll) {
           ${integrityHtml}
         </div>
         ${yesListHtml}
+        ${deductedNoListHtml}
+        ${penaltyListHtml}
         ${noDetailsHtml}
       `;
     }
@@ -1230,6 +1752,7 @@ function renderAuditHistory(preloadedAll) {
         class="history-card-header"
         data-audit-key="${escapeHtml(recKey)}"
         aria-expanded="${isExpanded ? 'true' : 'false'}"
+        aria-controls="${bodyId}"
       >
         <div class="history-card-left">
           <div class="history-card-avatar" aria-hidden="true">${escapeHtml(getTeenInitials(sub.name))}</div>
@@ -1244,11 +1767,11 @@ function renderAuditHistory(preloadedAll) {
           </div>
         </div>
         <div class="history-card-right">
-          <span class="history-card-score">+${totalNum.toLocaleString('pt-BR')} pts</span>
+          <span class="history-card-score${getSignClass(totalNum)}">${formatSignedPoints(totalNum)} pts</span>
           <span class="history-card-toggle">${isExpanded ? 'Ocultar ▴' : 'Ver tudo ▾'}</span>
         </div>
       </button>
-      <div class="history-card-body" ${isExpanded ? '' : 'hidden'}>
+      <div class="history-card-body" id="${bodyId}" ${isExpanded ? '' : 'hidden'}>
         ${bodyContent}
         <div class="audit-card-actions">
           ${auditCode ? `<code class="audit-code-chip">${escapeHtml(auditCode)}</code>` : ''}
@@ -1268,14 +1791,14 @@ function renderAuditHistory(preloadedAll) {
 
   if (toggleWrap) {
     if (!isFiltered && filtered.length > 25) {
-      toggleWrap.style.display = 'block';
+      toggleWrap.hidden = false;
       toggleWrap.innerHTML = `
         <button type="button" class="btn-toggle-history" onclick="toggleHistoryView()">
           ${AppState.showAllHistory ? '▲ Mostrar apenas os 25 mais recentes' : `▼ Ver todos os lançamentos (${filtered.length})`}
         </button>
       `;
     } else {
-      toggleWrap.style.display = 'none';
+      toggleWrap.hidden = true;
     }
   }
 }
@@ -1353,16 +1876,22 @@ function setupAuditControls() {
       if (copyBtn && copyBtn.dataset.copyKey) {
         const key = copyBtn.dataset.copyKey;
         const all = getSortedAllRecords();
-        const found = all.find((sub, idx) => getRecordKey(sub, idx) === key);
+        const found = all.find(sub => getRecordKey(sub) === key);
         if (found) {
           const yesItems = getYesItems(found);
+          const noItems = getNoItems(found);
+          const positiveYesItems = yesItems.filter(a => Number(a.value || 0) >= 0);
+          const penaltyItems = yesItems.filter(a => Number(a.value || 0) < 0);
+          const deductedNoItems = noItems.filter(a => Number(a.noValue || 0) < 0);
           const historic = isHistoricRecord(found);
           const auditCode = getRecordAuditCode(found) || (!historic ? generateAuditCode(found.name, found.date, found.total) : '');
           const text = buildWhatsAppMessage({
             name: found.name,
             date: found.date,
             total: found.total,
-            yesItems,
+            yesItems: positiveYesItems,
+            penaltyItems,
+            deductedNoItems,
             auditCode,
             isHistoric: historic
           });
