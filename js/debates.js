@@ -7,7 +7,8 @@
  */
 const DebateUIState = {
   selectedDate: '',
-  eligibleTeens: new Set()
+  eligibleTeens: new Set(),
+  eligibleInitialized: false
 };
 
 const DEBATE_OUTCOME_DEFS = {
@@ -26,8 +27,9 @@ const DEBATE_OUTCOME_DEFS = {
   absent: {
     id: 'penalidade_debate',
     category: 'Penalidade Grave',
-    text: 'Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo',
+    text: 'Debate Mensal: faltou ou veio sem estudo',
     legacyTexts: [
+      'Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo',
       'Foi sorteado para o Debate e faltou ou não trouxe o tema'
     ],
     value: -75
@@ -56,23 +58,18 @@ function formatShortDateBR(dateISO) {
   return dateISO;
 }
 
-/**
- * Retorna o próximo debate oficial do calendário fixo (date >= hoje),
- * ou o último debate cadastrado caso todos já tenham passado.
- */
-function getUpcomingDebateTopic(todayISO = getTodayISOForDebates()) {
-  if (!Array.isArray(DEBATE_TOPICS) || DEBATE_TOPICS.length === 0) return null;
-  const upcoming = DEBATE_TOPICS.find(t => t && t.date && t.date >= todayISO);
-  return upcoming || DEBATE_TOPICS[DEBATE_TOPICS.length - 1];
-}
-
 function getDebateTopicByDate(dateISO) {
   if (!Array.isArray(DEBATE_TOPICS) || DEBATE_TOPICS.length === 0) return null;
-  return DEBATE_TOPICS.find(t => t && t.date === dateISO) || getUpcomingDebateTopic();
+  const upcoming = typeof getUpcomingDebateTopic === 'function'
+    ? getUpcomingDebateTopic()
+    : (DEBATE_TOPICS[0] || null);
+  return DEBATE_TOPICS.find(t => t && t.date === dateISO) || upcoming;
 }
 
 function getDefaultDebateDateISO() {
-  const upcoming = getUpcomingDebateTopic();
+  const upcoming = typeof getUpcomingDebateTopic === 'function'
+    ? getUpcomingDebateTopic()
+    : (Array.isArray(DEBATE_TOPICS) ? (DEBATE_TOPICS[0] || null) : null);
   if (upcoming && upcoming.date) return upcoming.date;
   return '2027-02-27';
 }
@@ -145,8 +142,9 @@ function initDebateState() {
   if (!DebateUIState.selectedDate) {
     DebateUIState.selectedDate = getDefaultDebateDateISO();
   }
-  if (DebateUIState.eligibleTeens.size === 0 && typeof REGISTERED_TEENS !== 'undefined') {
+  if (!DebateUIState.eligibleInitialized && typeof REGISTERED_TEENS !== 'undefined') {
     REGISTERED_TEENS.forEach(t => DebateUIState.eligibleTeens.add(t.name));
+    DebateUIState.eligibleInitialized = true;
   }
   setupDebatesEventDelegation();
 }

@@ -44,25 +44,10 @@
 
 .season-btn.active,
 .season-btn[aria-pressed="true"] {
-  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #6366f1 100%));
+  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #4338ca 100%));
   border-color: var(--primary-dark, #4338ca);
   color: #ffffff;
   box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24);
-}
-
-/* Banner Somente Leitura (Arquivo 2026) */
-.season-readonly-banner {
-  background: var(--warning-soft, #fef3c7);
-  border: 1px solid var(--warning-border, #fcd34d);
-  border-left: 4px solid var(--warning, #b45309);
-  border-radius: var(--radius-md, 14px);
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: #92400e;
-  line-height: 1.45;
-  box-shadow: var(--shadow-sm);
 }
 
 /* Card de Metas & Critérios de Desempate 2027 */
@@ -140,7 +125,7 @@
   min-height: 44px;
   padding: 8px 12px;
   background: var(--bg-card, #ffffff);
-  border: 1.5px solid var(--border, #e2e8f0);
+  border: 1.5px solid var(--border-control, #8b95a5);
   border-radius: var(--radius-md, 14px);
   color: var(--text-1, #0f172a);
   font-family: 'Outfit', sans-serif;
@@ -508,7 +493,7 @@
 .goal-fill {
   height: 100%;
   border-radius: var(--radius-pill, 9999px);
-  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #6366f1 100%));
+  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #4338ca 100%));
   transition: width 0.35s ease;
 }
 
@@ -541,8 +526,7 @@
   margin-top: 5px;
 }
 
-.goal-status-badge,
-.goal-badge {
+.goal-status-badge {
   display: inline-flex;
   align-items: center;
   font-size: 0.7rem;
@@ -555,17 +539,10 @@
 }
 
 .goal-status-badge.is-prize,
-.goal-status-badge.is-special,
-.goal-badge.is-reached {
+.goal-status-badge.is-special {
   background: var(--success-soft, #dcfce7);
   color: var(--success, #15803d);
   border-color: var(--success-border, #86efac);
-}
-
-.goal-badge.is-pending {
-  background: var(--warning-soft, #fef3c7);
-  color: #92400e;
-  border-color: var(--warning-border, #fcd34d);
 }
 
 .goal-scale-label {
@@ -696,7 +673,7 @@
 }
 
 .audit-qchip.active {
-  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #6366f1 100%));
+  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #4338ca 100%));
   border-color: var(--primary-dark, #4338ca);
   color: #ffffff;
 }
@@ -1006,7 +983,7 @@
   border: 1px solid var(--success-border, #86efac);
   border-radius: 6px;
   padding: 2px 7px;
-  max-width: 220px;
+  max-width: min(220px, 100%);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1105,11 +1082,6 @@
 .audit-integrity-ok {
   font-weight: 800;
   color: var(--success, #15803d);
-}
-
-.audit-integrity-warn {
-  font-weight: 800;
-  color: var(--danger, #b91c1c);
 }
 
 .audit-section-title {
@@ -1507,22 +1479,6 @@ dialog.modal-dialog[open] .modal-card {
   }
 }
 
-.modal-gate-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--warning-soft, #fef3c7);
-  border: 1px solid var(--warning-border, #fcd34d);
-  color: #92400e;
-  font-size: 0.74rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 4px 12px;
-  border-radius: var(--radius-pill, 9999px);
-  margin-bottom: 10px;
-}
-
 .modal-confetti-badge {
   width: 50px;
   height: 50px;
@@ -1544,13 +1500,6 @@ dialog.modal-dialog[open] .modal-card {
   font-weight: 800;
   color: var(--text-1, #0f172a);
   margin-bottom: 4px;
-}
-
-.modal-desc {
-  font-size: 0.85rem;
-  color: var(--text-2, #334155);
-  margin-bottom: 10px;
-  line-height: 1.45;
 }
 
 .modal-sync-status {
@@ -1771,81 +1720,6 @@ dialog.modal-dialog[open] .modal-card {
   font-style: italic;
 }
 
-/* Checklist Visual do Gate */
-.modal-checklist {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-  margin-bottom: 8px;
-}
-
-.check-step {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  border: 1px solid var(--border, #e2e8f0);
-  background: var(--bg, #f8fafc);
-  color: var(--text-2, #334155);
-}
-
-.check-step.done {
-  background: var(--success-soft, #dcfce7);
-  border-color: var(--success-border, #86efac);
-  color: #166534;
-}
-
-.check-step.active {
-  background: var(--warning-soft, #fef3c7);
-  border-color: var(--warning-border, #fcd34d);
-  color: #92400e;
-}
-
-.check-icon {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.73rem;
-  font-weight: 900;
-  flex-shrink: 0;
-  background: var(--border-strong, #cbd5e1);
-  color: var(--text-1, #0f172a);
-}
-
-.check-step.done .check-icon {
-  background: #15803d;
-  color: #ffffff;
-}
-
-.check-step.active .check-icon {
-  background: #b45309;
-  color: #ffffff;
-}
-
-/* Mensagem reservada para evitar salto de layout ao tentar fechar com Esc */
-.modal-gate-warning {
-  min-height: 20px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--danger, #b91c1c);
-  margin-bottom: 8px;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.modal-gate-warning.visible {
-  visibility: visible;
-  opacity: 1;
-}
-
 .modal-wa-note {
   font-size: 0.82rem;
   font-weight: 600;
@@ -1905,7 +1779,7 @@ dialog.modal-dialog[open] .modal-card {
 }
 
 .btn-wa-confirm {
-  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #6366f1 100%));
+  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #4338ca 100%));
   border: 1.5px solid var(--primary-dark, #4338ca);
   color: #ffffff;
   min-height: 48px;
@@ -1919,23 +1793,9 @@ dialog.modal-dialog[open] .modal-card {
   box-shadow: 0 4px 14px rgba(79, 70, 229, 0.24);
 }
 
-.btn-wa-confirm:hover:not(:disabled) {
+.btn-wa-confirm:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 18px rgba(79, 70, 229, 0.32);
-}
-
-.btn-wa-confirm.ready-to-confirm:not(:disabled) {
-  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
-  border-color: #14532d;
-  box-shadow: 0 4px 16px rgba(21, 128, 61, 0.3);
-}
-
-.btn-wa-confirm:disabled {
-  background: var(--bg-subtle, #f1f5f9);
-  border-color: var(--border, #e2e8f0);
-  color: var(--text-3, #475569);
-  box-shadow: none;
-  cursor: not-allowed;
 }
 
 /* Canvas de Confete */

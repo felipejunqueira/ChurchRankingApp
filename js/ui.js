@@ -433,16 +433,6 @@ function onScoreDateChange(val) {
  */
 
 function setupAutoDate() {
-  const now = new Date();
-  const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
-  const dateFormatted = now.toLocaleDateString('pt-BR', options);
-  const capitalized = dateFormatted.charAt(0).toUpperCase() + dateFormatted.slice(1);
-
-  const displayEl = document.getElementById('displayCurrentDate');
-  if (displayEl) {
-    displayEl.textContent = capitalized;
-  }
-
   initScoreDateControl();
 }
 
@@ -566,6 +556,13 @@ function confirmVisitorInline() {
   if (!clean) {
     input.focus();
     showActionToast('Digite o nome do visitante para continuar.');
+    return;
+  }
+
+  const existing = REGISTERED_TEENS.find(t => normalizeText(t.name) === normalizeText(clean));
+  if (existing) {
+    if (wrap) wrap.hidden = true;
+    selectTeen(existing.name, false);
     return;
   }
 
@@ -775,17 +772,17 @@ function onSelectChange(val) {
 }
 
 const DEFAULT_QUESTION_SECTIONS = [
-  { id: 'obrigatorios', label: 'Obrigatórios', subtitle: 'Compromissos semanais que descontam pontos se não cumpridos', tone: 'amber' },
-  { id: 'lideranca', label: 'Liderança & Missão', subtitle: 'Atuação na classe, visitas, estudos bíblicos e debates', tone: 'indigo' },
-  { id: 'rotina', label: 'Rotina', subtitle: 'Zelo, ofertas, apontamentos e participação da semana', tone: 'slate' },
-  { id: 'penalidades', label: 'Penalidades', subtitle: 'Descontos por ausência, atraso ou falta no debate', tone: 'rose' }
+  { id: 'obrigatorios', label: 'Obrigatórios', subtitle: 'Compromissos semanais que descontam pontos se não cumpridos', tone: 'mandatory' },
+  { id: 'lideranca', label: 'Liderança & Missão', subtitle: 'Atuação na classe, visitas, estudos bíblicos e debates', tone: 'highlight' },
+  { id: 'rotina', label: 'Rotina', subtitle: 'Zelo, ofertas, apontamentos e participação da semana', tone: 'routine' },
+  { id: 'penalidades', label: 'Penalidades', subtitle: 'Descontos por ausência, atraso ou falta no debate', tone: 'penalty' }
 ];
 
 const SECTION_TONE_FALLBACKS = {
-  obrigatorios: 'amber',
-  lideranca: 'indigo',
-  rotina: 'slate',
-  penalidades: 'rose'
+  obrigatorios: 'mandatory',
+  lideranca: 'highlight',
+  rotina: 'routine',
+  penalidades: 'penalty'
 };
 
 function getQuestionSections() {
@@ -794,7 +791,7 @@ function getQuestionSections() {
       id: sec.id,
       label: sec.label || sec.title || sec.id,
       subtitle: sec.subtitle || sec.description || '',
-      tone: sec.tone || SECTION_TONE_FALLBACKS[sec.id] || 'slate'
+      tone: sec.tone || SECTION_TONE_FALLBACKS[sec.id] || 'routine'
     }));
   }
   return DEFAULT_QUESTION_SECTIONS;
@@ -812,11 +809,13 @@ function updateCategoryPillsCounts() {
   const pills = document.querySelectorAll('#filterPills .pill-btn');
   if (!pills.length) return;
 
-  const sections = getQuestionSections();
-  const labelMap = { all: 'Todos' };
-  sections.forEach(s => {
-    labelMap[s.id] = s.label;
-  });
+  const labelMap = {
+    all: 'Todos',
+    obrigatorios: 'Obrigatórios',
+    lideranca: 'Liderança & Missão',
+    rotina: 'Rotina',
+    penalidades: 'Penalidades'
+  };
 
   pills.forEach(btn => {
     const secId = btn.dataset.section || btn.dataset.category || 'all';
@@ -1323,11 +1322,6 @@ function renderRanking() {
     btn.classList.toggle('active', isActive);
     btn.setAttribute('aria-pressed', String(isActive));
   });
-
-  const readOnlyBanner = document.getElementById('seasonReadOnlyBanner');
-  if (readOnlyBanner) {
-    readOnlyBanner.hidden = (season !== '2026');
-  }
 
   const goalsCard = document.getElementById('rankingGoalsCard');
   if (goalsCard) {

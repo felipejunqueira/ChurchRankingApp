@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pontos-es-v45';
+const CACHE_NAME = 'pontos-es-v46';
 
 // Core files only — fonts load from network (or cache if already fetched)
 const CORE_ASSETS = [
@@ -60,7 +60,7 @@ self.addEventListener('fetch', (event) => {
                 cache.put(event.request, response.clone());
               }
               return response;
-            }).catch(() => cached);
+            }).catch(() => cached || Response.error());
             return cached || networkFetch;
           })
         )
@@ -101,7 +101,7 @@ self.addEventListener('fetch', (event) => {
               }
               return response;
             })
-            .catch(() => cached);
+            .catch(() => cached || Response.error());
           return cached || networkFetch;
         })
       )

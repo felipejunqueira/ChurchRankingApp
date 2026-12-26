@@ -7,11 +7,7 @@
 
 const ModalGateState = {
   isOpen: false,
-  waTriggered: false,
   waOpened: false,
-  waReturned: false,
-  confirmed: false,
-  cloudSynced: false,
   launchTimestamp: 0,
   currentWaUrl: '',
   currentWaText: '',
@@ -164,11 +160,7 @@ async function submitScore() {
     AppState.recentSavedRecordId = resolvedId;
 
     ModalGateState.isOpen = true;
-    ModalGateState.confirmed = false;
     ModalGateState.waOpened = false;
-    ModalGateState.waReturned = false;
-    ModalGateState.waTriggered = false;
-    ModalGateState.cloudSynced = false;
     ModalGateState.launchTimestamp = Date.now();
     ModalGateState.currentWaUrl = waUrl;
     ModalGateState.currentWaText = waText;
@@ -202,12 +194,10 @@ async function submitScore() {
   if (cloudPromise) {
     try {
       const ok = await cloudPromise;
-      ModalGateState.cloudSynced = Boolean(ok);
       updateModalSyncStatus(Boolean(ok));
       renderRanking();
     } catch (err) {
       console.warn('Falha ao aguardar sincronização na nuvem:', err);
-      ModalGateState.cloudSynced = false;
       updateModalSyncStatus(false);
     }
   }
@@ -233,7 +223,6 @@ function openVerificationGateModal({
   const modalWa = document.getElementById('modalWaBtn');
   const modalCopyBtn = document.getElementById('modalCopyWaBtn');
   const modalSync = document.getElementById('modalSyncStatus');
-  const gateWarning = document.getElementById('modalGateWarning');
 
   const resolvedPositive = Array.isArray(positiveItems)
     ? positiveItems
@@ -267,7 +256,6 @@ function openVerificationGateModal({
   }
   if (modalWa) modalWa.href = waUrl;
   if (modalCopyBtn) modalCopyBtn.textContent = 'Copiar texto';
-  if (gateWarning) gateWarning.classList.remove('visible');
 
   if (modalItemsList) {
     const renderedItems = [
@@ -369,7 +357,6 @@ function confirmWhatsAppGate() {
     date: ModalGateState.savedRecordDate
   };
 
-  ModalGateState.confirmed = true;
   ModalGateState.isOpen = false;
 
   const modal = document.getElementById('successModal');

@@ -691,12 +691,7 @@ const TeenDB = {
     const targetDate = isObj && recordOrId.date ? String(recordOrId.date).trim() : '';
 
     if (targetDate && isSeasonReadOnly(getSeasonForDate(targetDate))) {
-      return {
-        blocked: true,
-        reason: 'read_only_2026',
-        savedRecord: null,
-        cloudPromise: Promise.resolve(false)
-      };
+      return Promise.resolve(false);
     }
 
     if (!targetId && !(targetName && targetDate)) return Promise.resolve(false);
@@ -720,12 +715,7 @@ const TeenDB = {
     if (!current) return Promise.resolve(false);
 
     if (isSeasonReadOnly(getSeasonForDate(current.date))) {
-      return {
-        blocked: true,
-        reason: 'read_only_2026',
-        savedRecord: null,
-        cloudPromise: Promise.resolve(false)
-      };
+      return Promise.resolve(false);
     }
 
     const auditCode = current.auditCode || extractAuditCode(current.answers);
@@ -1073,7 +1063,7 @@ const TeenDB = {
         if (!isYesAnswer(a)) return;
         const aId = String(a.id || '').trim();
         const aTextNorm = normalizeForMatch(a.text || a.item || '');
-        if (aId === 'visitas_nao_adventistas' || aTextNorm.includes('visitas nao adventistas')) {
+        if (aId === 'visitas_nao_adventistas' || /visitas?\s+nao\s+adventistas?/.test(aTextNorm)) {
           const qty = Number(a.quantity || 1);
           grouped[key].nonAdventistVisits += Number.isFinite(qty) && qty > 0 ? qty : 1;
         }

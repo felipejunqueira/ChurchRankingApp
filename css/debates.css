@@ -1,61 +1,20 @@
-/* ══════════ ABA DEBATES & SORTEIO + PENALIDADES (STRICTLY LIGHT MODE) ══════════ */
-.nav-tabs.nav-tabs-three {
-  max-width: 560px;
+/* ══════════ ABA DEBATES & SORTEIO (STRICTLY LIGHT MODE) ══════════ */
+.debate-top-head {
+  margin-bottom: 14px;
 }
 
-.nav-tabs.nav-tabs-three .tab-btn {
-  font-size: 0.86rem;
-  padding: 10px 8px;
+.debate-top-head h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: var(--text-1);
+  margin-bottom: 4px;
 }
 
-/* Cards de Penalidade (Aba 1) e Pontuações Negativas */
-.pill-btn.pill-penalty {
-  border-color: var(--danger-border, #fca5a5);
-  color: var(--danger, #b91c1c);
-  background: var(--danger-soft, #fee2e2);
-}
-
-.pill-btn.pill-penalty.active {
-  background: var(--danger, #b91c1c);
-  border-color: #991b1b;
-  color: #ffffff;
-}
-
-.question-card.is-penalty {
-  border-color: var(--danger-border, #fca5a5);
-  background: #fffafa;
-}
-
-.question-card.is-penalty.answered-yes {
-  border-color: var(--danger, #b91c1c);
-  background: #fef2f2;
-}
-
-.question-card.is-penalty .q-cat-tag {
-  background: var(--danger-soft, #fee2e2);
-  color: var(--danger, #b91c1c);
-}
-
-.question-card.is-penalty .q-points-badge {
-  background: var(--danger-soft, #fee2e2);
-  color: var(--danger, #b91c1c);
-  border-color: var(--danger-border, #fca5a5);
-}
-
-.question-card.is-penalty .btn-yes.selected {
-  background: var(--danger, #b91c1c);
-  border-color: #991b1b;
-  color: #ffffff;
-}
-
-.score-number.is-negative,
-.today-saved-pts.is-negative {
-  color: var(--danger, #b91c1c);
-}
-
-.score-number.is-positive,
-.today-saved-pts.is-positive {
-  color: var(--success, #15803d);
+.debate-subtitle {
+  font-size: 0.88rem;
+  color: var(--text-2);
+  line-height: 1.45;
 }
 
 /* ══════════ 1. BARRA DE DATAS FIXAS (5 PILLS) ══════════ */
@@ -73,7 +32,7 @@
   min-height: 44px;
   padding: 8px 10px;
   border-radius: var(--radius-pill, 9999px);
-  border: 1.5px solid var(--border-strong, #cbd5e1);
+  border: 1.5px solid var(--border-control, #8b95a5);
   background: var(--bg-card, #ffffff);
   color: var(--text-2, #334155);
   font-family: 'Outfit', sans-serif;
@@ -95,7 +54,7 @@
 }
 
 .debate-schedule-pill.active {
-  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #6366f1 100%));
+  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #4338ca 100%));
   border-color: var(--primary-dark, #4338ca);
   color: #ffffff;
   box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
@@ -210,7 +169,7 @@
   padding: 12px 16px;
   border: none;
   border-radius: var(--radius-md, 14px);
-  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #6366f1 100%));
+  background: var(--primary-gradient, linear-gradient(135deg, #4f46e5 0%, #4338ca 100%));
   color: #ffffff;
   font-family: 'Outfit', sans-serif;
   font-size: 1rem;
@@ -283,7 +242,7 @@
   min-height: 44px;
   padding: 6px 14px;
   background: var(--bg-card, #ffffff);
-  border: 1px solid var(--primary-border, #c7d2fe);
+  border: 1px solid var(--primary, #4f46e5);
   border-radius: var(--radius-sm, 10px);
   color: var(--primary-dark, #4338ca);
   font-family: inherit;
@@ -638,6 +597,11 @@
   background: var(--bg-subtle, #f1f5f9);
 }
 
+.debate-sources-details summary:focus-visible {
+  outline: 2.5px solid var(--border-focus, #4338ca);
+  outline-offset: -3px;
+}
+
 .debate-sources-badge {
   font-size: 0.74rem;
   font-weight: 800;
@@ -800,13 +764,17 @@
 /* ══════════ RESPONSIVO MOBILE (360px–600px) ══════════ */
 @media (max-width: 600px) {
   .debate-schedule-pills {
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
   }
 
   .debate-schedule-pill {
-    min-width: 56px;
-    padding: 8px 6px;
-    font-size: 0.8rem;
+    min-width: 0;
+    padding: 8px 4px;
+    gap: 4px;
+    font-size: 0.75rem;
+    justify-content: center;
   }
 
   .debate-hero-card,

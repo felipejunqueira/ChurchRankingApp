@@ -31,20 +31,6 @@
   gap: 6px;
 }
 
-/* Data Automática */
-.auto-date-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--primary-soft);
-  border: 1px solid var(--primary-border);
-  padding: 5px 12px;
-  border-radius: var(--radius-pill);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--primary-dark);
-}
-
 /* Seletor de Data do Lançamento & Temporada */
 .score-date-row {
   display: flex;
@@ -106,12 +92,6 @@
   font-size: 0.78rem;
   font-weight: 800;
   white-space: nowrap;
-}
-
-.select-instruction {
-  font-size: 0.86rem;
-  color: var(--text-2);
-  margin-bottom: 12px;
 }
 
 /* Grade Clicável de Nomes */
@@ -404,7 +384,7 @@
 .btn-today-edit {
   background: var(--bg-card);
   color: #14532d;
-  border: 1.5px solid var(--success-border);
+  border: 1.5px solid var(--success);
 }
 
 .btn-today-edit:hover {
@@ -589,21 +569,25 @@
   box-shadow: var(--shadow-sm);
 }
 
+.q-section-group.tone-mandatory .q-section-header,
 .q-section-group.tone-amber .q-section-header {
   border-left-color: var(--warning);
   background: #fffdf5;
 }
 
+.q-section-group.tone-highlight .q-section-header,
 .q-section-group.tone-indigo .q-section-header {
   border-left-color: var(--primary);
   background: #f8faff;
 }
 
+.q-section-group.tone-routine .q-section-header,
 .q-section-group.tone-slate .q-section-header {
   border-left-color: var(--text-3);
   background: var(--bg-subtle);
 }
 
+.q-section-group.tone-penalty .q-section-header,
 .q-section-group.tone-rose .q-section-header {
   border-left-color: var(--danger);
   background: #fff8f8;
@@ -853,7 +837,7 @@
 .btn-yes {
   background: #f0fdf4;
   color: var(--success);
-  border-color: var(--success-border);
+  border-color: #16a34a;
 }
 
 .btn-yes:hover {
@@ -875,7 +859,7 @@
 .question-card.is-penalty .btn-yes {
   background: var(--danger-soft);
   color: var(--danger);
-  border-color: var(--danger-border);
+  border-color: #dc2626;
 }
 
 .question-card.is-penalty .btn-yes:hover {
@@ -915,7 +899,7 @@
 .question-card.is-mandatory .btn-no {
   background: #fffbeb;
   color: var(--warning);
-  border-color: var(--warning-border);
+  border-color: #b45309;
 }
 
 .question-card.is-mandatory .btn-no:hover {
@@ -1015,18 +999,6 @@
   background: var(--danger-soft);
   border-color: var(--danger-border);
   color: var(--danger);
-}
-
-.selected-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warning);
-  flex-shrink: 0;
-}
-
-.selected-items-badge.has-items .selected-dot {
-  background: var(--success);
 }
 
 .sticky-bar-inner {
