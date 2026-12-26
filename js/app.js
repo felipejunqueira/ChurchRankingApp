@@ -74,9 +74,17 @@ async function submitScore() {
   });
 
   let total = 0;
+  let unansweredMandatoryCount = 0;
+  let unansweredMandatoryPenalty = 0;
+
   const detailedAnswers = questions.map((q, i) => {
-    const choice = AppState.getAnswer(i) || 'no';
+    const rawChoice = AppState.getAnswer(i);
     const noVal = Number(q.noValue || 0);
+    if (rawChoice === null && noVal < 0) {
+      unansweredMandatoryCount++;
+      unansweredMandatoryPenalty += noVal;
+    }
+    const choice = rawChoice || 'no';
     if (choice === 'yes') total += q.value;
     else if (noVal !== 0) total += noVal;
     return {
@@ -95,12 +103,11 @@ async function submitScore() {
   const penaltyItems = yesItems.filter(a => Number(a.value || 0) < 0);
   const deductedNoItems = detailedAnswers.filter(a => a.choice === 'no' && Number(a.noValue || 0) < 0);
 
-  if (yesItems.length === 0) {
-    const zeroMsg = total < 0
-      ? `Você não marcou nenhuma atividade como "Sim" (total: ${formatSignedPoints(total)} pts pelos obrigatórios não cumpridos). Deseja salvar mesmo assim?`
-      : 'Você não marcou nenhuma atividade como "Sim" (total: 0 pts). Deseja salvar mesmo assim?';
-    const confirmZero = confirm(zeroMsg);
-    if (!confirmZero) return;
+  if (unansweredMandatoryCount > 0 || yesItems.length === 0) {
+    const confirmMsg = unansweredMandatoryCount > 0
+      ? `${unansweredMandatoryCount} ${unansweredMandatoryCount === 1 ? 'obrigatório em branco conta' : 'obrigatórios em branco contam'} como Não (${formatSignedPoints(unansweredMandatoryPenalty)} pts). Total final: ${formatSignedPoints(total)} pts. Deseja salvar?`
+      : `Nenhuma atividade foi marcada como "Sim". Total final: ${formatSignedPoints(total)} pts. Deseja salvar?`;
+    if (!confirm(confirmMsg)) return;
   }
 
   const submitBtn = document.getElementById('btnSubmitScore');
@@ -168,22 +175,6 @@ async function submitScore() {
     ModalGateState.savedRecordId = resolvedId;
     ModalGateState.savedRecordName = teenName;
     ModalGateState.savedRecordDate = dateISO;
-
-    let popupOpened = false;
-    try {
-      const popup = window.open(waUrl, '_blank');
-      if (popup) {
-        popupOpened = true;
-        try {
-          popup.opener = null;
-        } catch (_) {
-          // Cross-origin opener cleanup ignored if restricted
-        }
-      }
-    } catch (err) {
-      console.warn('Não foi possível abrir o WhatsApp automaticamente:', err);
-    }
-    ModalGateState.waTriggered = popupOpened;
 
     renderRanking();
     openVerificationGateModal({
@@ -254,19 +245,20 @@ function openVerificationGateModal({
 
   const totalNum = Number(total || 0);
   if (modalName) {
-    modalName.textContent = totalNum < 0 ? `Registro salvo, ${teenName}` : `Parabéns, ${teenName}!`;
+    modalName.textContent = 'Pontuação salva no Ranking!';
   }
   if (modalScore) {
-    modalScore.textContent = formatSignedPoints(totalNum);
+    modalScore.textContent = `${formatSignedPoints(totalNum)} pts`;
+    modalScore.classList.toggle('is-positive', totalNum > 0);
     modalScore.classList.toggle('is-negative', totalNum < 0);
   }
   if (modalAuditCode) modalAuditCode.textContent = auditCode;
   if (modalItemsCount) {
     const summaryParts = [
-      `${resolvedPositive.length} ${resolvedPositive.length === 1 ? 'atividade cumprida' : 'atividades cumpridas'}`
+      `${resolvedPositive.length} ${resolvedPositive.length === 1 ? 'atividade' : 'atividades'}`
     ];
     if (resolvedDeductedNo.length > 0) {
-      summaryParts.push(`${resolvedDeductedNo.length} ${resolvedDeductedNo.length === 1 ? 'desconto obrigatório' : 'descontos obrigatórios'}`);
+      summaryParts.push(`${resolvedDeductedNo.length} ${resolvedDeductedNo.length === 1 ? 'desconto obrig.' : 'descontos obrig.'}`);
     }
     if (resolvedPenalties.length > 0) {
       summaryParts.push(`${resolvedPenalties.length} ${resolvedPenalties.length === 1 ? 'penalidade' : 'penalidades'}`);
@@ -274,7 +266,7 @@ function openVerificationGateModal({
     modalItemsCount.textContent = summaryParts.join(' · ');
   }
   if (modalWa) modalWa.href = waUrl;
-  if (modalCopyBtn) modalCopyBtn.textContent = 'Copiar mensagem para o WhatsApp';
+  if (modalCopyBtn) modalCopyBtn.textContent = 'Copiar texto';
   if (gateWarning) gateWarning.classList.remove('visible');
 
   if (modalItemsList) {
@@ -334,8 +326,6 @@ function openVerificationGateModal({
     }
   }
 
-  updateModalGateUI();
-
   if (modal) {
     if (typeof modal.showModal === 'function') {
       if (!modal.open) modal.showModal();
@@ -351,76 +341,10 @@ function updateModalSyncStatus(synced) {
   modalSync.className = 'modal-sync-status';
   if (synced) {
     modalSync.classList.add('synced');
-    modalSync.textContent = 'Salvo na nuvem! Respostas e ranking atualizados.';
+    modalSync.textContent = 'Salvo na nuvem! Ranking atualizado.';
   } else {
     modalSync.classList.add('local');
     modalSync.textContent = 'Salvo no aparelho — sincronizará quando online.';
-  }
-}
-
-function updateModalGateUI() {
-  const stepWa = document.getElementById('gateStepWa');
-  const stepWaIcon = document.getElementById('gateStepWaIcon');
-  const stepWaText = document.getElementById('gateStepWaText');
-  const stepConfirm = document.getElementById('gateStepConfirm');
-  const stepConfirmIcon = document.getElementById('gateStepConfirmIcon');
-  const stepConfirmText = document.getElementById('gateStepConfirmText');
-  const confirmBtn = document.getElementById('modalConfirmBtn');
-  const gateWarning = document.getElementById('modalGateWarning');
-
-  const canConfirm = Boolean(ModalGateState.waTriggered || ModalGateState.waOpened);
-
-  if (stepWa && stepWaIcon && stepWaText) {
-    if (ModalGateState.waOpened && ModalGateState.waReturned) {
-      stepWa.className = 'check-step done';
-      stepWaIcon.textContent = '✓';
-      stepWaText.textContent = 'Você voltou do WhatsApp! Confirme abaixo para finalizar';
-    } else if (ModalGateState.waOpened) {
-      stepWa.className = 'check-step done';
-      stepWaIcon.textContent = '✓';
-      stepWaText.textContent = 'WhatsApp aberto! Envie no grupo e confirme abaixo';
-    } else if (ModalGateState.waTriggered && ModalGateState.waReturned) {
-      stepWa.className = 'check-step done';
-      stepWaIcon.textContent = '✓';
-      stepWaText.textContent = 'WhatsApp acionado! Se já enviou no grupo, confirme abaixo';
-    } else if (ModalGateState.waTriggered) {
-      stepWa.className = 'check-step active';
-      stepWaIcon.textContent = '1';
-      stepWaText.textContent = 'WhatsApp aberto em outra janela! Envie ou use o botão verde';
-    } else {
-      stepWa.className = 'check-step active';
-      stepWaIcon.textContent = '1';
-      stepWaText.textContent = 'Seu navegador bloqueou a abertura automática — toque no botão verde abaixo';
-    }
-  }
-
-  if (confirmBtn) {
-    confirmBtn.disabled = !canConfirm;
-    confirmBtn.classList.toggle('ready-to-confirm', Boolean(canConfirm && (ModalGateState.waOpened || ModalGateState.waReturned)));
-  }
-
-  if (stepConfirm) {
-    stepConfirm.className = canConfirm ? 'check-step active' : 'check-step pending';
-  }
-  if (stepConfirmIcon) {
-    stepConfirmIcon.textContent = '2';
-  }
-  if (stepConfirmText) {
-    stepConfirmText.textContent = canConfirm
-      ? 'Confirme abaixo após enviar no grupo para ver na Auditoria'
-      : 'Libera após tocar no botão verde do WhatsApp acima';
-  }
-
-  if (gateWarning && !canConfirm && !ModalGateState.waTriggered) {
-    gateWarning.textContent = 'Toque primeiro no botão verde "Abrir e Enviar no WhatsApp" acima.';
-  }
-}
-
-function showGateWarning() {
-  const gateWarning = document.getElementById('modalGateWarning');
-  if (gateWarning) {
-    gateWarning.textContent = 'Conclua o envio no WhatsApp e toque em confirmar para fechar esta janela.';
-    gateWarning.classList.add('visible');
   }
 }
 
@@ -429,8 +353,8 @@ function copyModalWhatsAppText() {
   const copyBtn = document.getElementById('modalCopyWaBtn');
   copyTextToClipboard(ModalGateState.currentWaText).then(ok => {
     if (ok) {
-      if (copyBtn) copyBtn.textContent = '✓ Mensagem copiada!';
-      showActionToast('Texto copiado! Cole no grupo do WhatsApp e confirme.');
+      if (copyBtn) copyBtn.textContent = '✓ Texto copiado!';
+      showActionToast('Texto copiado! Cole no grupo do WhatsApp.');
     } else {
       showActionToast('Não foi possível copiar automaticamente.');
     }
@@ -438,11 +362,6 @@ function copyModalWhatsAppText() {
 }
 
 function confirmWhatsAppGate() {
-  if (!(ModalGateState.waTriggered || ModalGateState.waOpened)) {
-    showGateWarning();
-    return;
-  }
-
   const confirmedId = ModalGateState.savedRecordId;
   const confirmedRef = {
     id: ModalGateState.savedRecordId,
@@ -452,12 +371,6 @@ function confirmWhatsAppGate() {
 
   ModalGateState.confirmed = true;
   ModalGateState.isOpen = false;
-
-  if ((confirmedRef.id || (confirmedRef.name && confirmedRef.date)) && typeof TeenDB.confirmWhatsapp === 'function') {
-    Promise.resolve(TeenDB.confirmWhatsapp(confirmedRef))
-      .then(() => renderRanking())
-      .catch(err => console.warn('Aviso ao confirmar WhatsApp na nuvem:', err));
-  }
 
   const modal = document.getElementById('successModal');
   if (modal) {
@@ -485,7 +398,6 @@ function confirmWhatsAppGate() {
     AppState.recentSavedRecordId = confirmedId;
   }
 
-  // Abre na temporada correspondente à data do lançamento salvo (nunca '2026')
   if (typeof getSeasonForDate === 'function') {
     const targetDate = confirmedRef.date || getSelectedLaunchDateISO();
     const resolvedSeason = getSeasonForDate(targetDate);
@@ -509,35 +421,7 @@ function confirmWhatsAppGate() {
     }
   });
 
-  showActionToast('Pontuação salva e confirmada! Suas respostas estão visíveis na Auditoria.');
-}
-
-function handleReturnFromWhatsApp() {
-  if (!ModalGateState.isOpen) return;
-
-  if (document.visibilityState === 'hidden') {
-    if (Date.now() - ModalGateState.launchTimestamp < 15000) {
-      ModalGateState.waTriggered = true;
-    }
-    return;
-  }
-
-  if (ModalGateState.waTriggered || ModalGateState.waOpened) {
-    ModalGateState.waReturned = true;
-    updateModalGateUI();
-  }
-
-  if (!ModalGateState.cloudSynced && typeof TeenDB.syncPending === 'function') {
-    Promise.resolve(TeenDB.syncPending())
-      .then((res) => {
-        if (res && res.remaining === 0) {
-          ModalGateState.cloudSynced = true;
-          updateModalSyncStatus(true);
-          renderRanking();
-        }
-      })
-      .catch(() => {});
-  }
+  showActionToast('Pontuação salva! Confira no Ranking e na Auditoria.');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -548,32 +432,24 @@ document.addEventListener('DOMContentLoaded', () => {
     modalWaBtn.addEventListener('click', () => {
       ModalGateState.waOpened = true;
       ModalGateState.launchTimestamp = Date.now();
-      const gateWarning = document.getElementById('modalGateWarning');
-      if (gateWarning) gateWarning.classList.remove('visible');
-      updateModalGateUI();
+      const confirmedRef = {
+        id: ModalGateState.savedRecordId,
+        name: ModalGateState.savedRecordName,
+        date: ModalGateState.savedRecordDate
+      };
+      if ((confirmedRef.id || (confirmedRef.name && confirmedRef.date)) && typeof TeenDB.confirmWhatsapp === 'function') {
+        Promise.resolve(TeenDB.confirmWhatsapp(confirmedRef))
+          .then(() => renderRanking())
+          .catch(err => console.warn('Aviso ao confirmar WhatsApp na nuvem:', err));
+      }
     });
   }
 
   if (modal) {
-    modal.addEventListener('cancel', (e) => {
-      if (!ModalGateState.confirmed) {
-        e.preventDefault();
-        showGateWarning();
-      }
-    });
-
     modal.addEventListener('close', () => {
-      if (ModalGateState.isOpen && !ModalGateState.confirmed) {
-        if (typeof modal.showModal === 'function' && !modal.open) {
-          modal.showModal();
-          showGateWarning();
-        }
-      }
+      ModalGateState.isOpen = false;
     });
   }
-
-  document.addEventListener('visibilitychange', handleReturnFromWhatsApp);
-  window.addEventListener('focus', handleReturnFromWhatsApp);
 });
 
 let confettiAnimId = null;

@@ -1,6 +1,7 @@
 /**
  * ─────────────────────────────────────────────────────────────
- * 0. CONFIGURAÇÃO DE TEMPORADAS (2027: 1ª & 2ª TEMP + ARQUIVO 2026)
+ * 0. CONFIGURAÇÃO DE TEMPORADAS (2027: 1ª & 2ª TEMP NA UI)
+ *    (Arquivo 2026 preservado apenas no código/GitHub e Supabase)
  * ─────────────────────────────────────────────────────────────
  */
 const SEASON_CONFIG = {
@@ -8,18 +9,17 @@ const SEASON_CONFIG = {
   season2027StartDate: '2027-02-06',
   season2027SecondStartDate: '2027-07-24',
   seasons: [
-    { id: '2027-1', label: '1ª Temp 2027', fullLabel: '1ª Temporada 2027 (06/02 a 17/07)', startDate: '2027-02-06', endDate: '2027-07-17', readOnly: false },
-    { id: '2027-2', label: '2ª Temp 2027', fullLabel: '2ª Temporada 2027 (24/07 a 04/12)', startDate: '2027-07-24', endDate: '2027-12-04', readOnly: false },
-    { id: '2026',   label: 'Arquivo 2026', fullLabel: 'Arquivo 2026 (Somente Leitura)',    startDate: '2026-01-01', endDate: '2027-02-05', readOnly: true }
+    { id: '2027-1', label: '1ª Temp 2027', period: '06/02 a 17/07', fullLabel: '1ª Temporada 2027 (06/02 a 17/07)', startDate: '2027-02-06', endDate: '2027-07-17', readOnly: false },
+    { id: '2027-2', label: '2ª Temp 2027', period: '24/07 a 04/12', fullLabel: '2ª Temporada 2027 (24/07 a 04/12)', startDate: '2027-07-24', endDate: '2027-12-04', readOnly: false }
   ]
 };
 
 const RANKING_GOALS = {
-  prizeMin: 2000,
-  specialEventMin: 5000,
+  prizeMin: 5000,
+  specialEventMin: 10000,
   tieBreakers: [
-    '1º Maior quantidade de visitas não adventistas',
-    '2º Maior quantidade de direções de Escola Sabatina'
+    '1º Mais visitas não adventistas',
+    '2º Mais direções de Escola Sabatina'
   ]
 };
 
@@ -47,38 +47,50 @@ function formatSignedPoints(value) {
 
 /**
  * ─────────────────────────────────────────────────────────────
- * 1. BANCO DE PERGUNTAS, BÔNUS DE DEBATE E PENALIDADES (2027)
+ * 1. SEÇÕES DO CHECKLIST & BANCO DE PERGUNTAS / PENALIDADES (2027)
  * ─────────────────────────────────────────────────────────────
  */
-const questions = [
-  { id: "dirigir_es",              group: "Liderança",   category: "Liderança",        text: "Dirigir a Escola Sabatina",                                        value: 150 },
-  { id: "visitas_nao_adventistas", group: "Missão",      category: "Missão Especial",  text: "Levar Visitas NÃO ADVENTISTAS (por pessoa)",                       value: 110 },
-  { id: "passar_licao",            group: "Estudo",      category: "Estudo Diário",    text: "Passar a Lição da Escola Sabatina",                                value: 105 },
-  { id: "livro_ano",               group: "Estudo",      category: "Estudo Profundo",  text: "Resumo Manuscrito do Livro do Ano (O Grande Conflito) + Explicação Oral para os professores", value: 100, noValue: -15, note: "Obrigatório em 2027: +100 pts se entregue para Felipe ou Fernanda · -15 pts se não entregar" },
-  { id: "estudo_diario",           group: "Estudo",      category: "Devoção Diária",   text: "Estudou a Lição da Escola Sabatina e a Bíblia todos os dias da semana", value: 50, noValue: -15, note: "Compromisso básico: +50 pts se cumpriu · -15 pts se não estudou diariamente" },
-  { id: "inovacao_sala",           group: "Liderança",   category: "Iniciativa",       text: "Trazer Inovações para a sala",                                     value: 100 },
-  { id: "instrutor_biblico",       group: "Missão",      category: "Missão",           text: "Ser instrutor bíblico",                                            value: 90  },
-  { id: "debate_mensal_bonus",     group: "Estudo",      category: "Debate",           text: "Apresentou o tema sorteado no Debate Mensal (Último Sábado) com base bíblica e fontes oficiais", value: 80, note: "Debate Mensal (último sábado do mês): leitura prévia da bibliografia e argumentos fundamentados" },
-  { id: "quiz_1",                  group: "Missão",      category: "Competição",       text: "Ter ficado em primeiro lugar no quiz",                             value: 75,  exclusiveGroup: "quiz-podium" },
-  { id: "redes_sociais",           group: "Missão",      category: "Engajamento",      text: "Participação Ativa nas Redes Sociais da Escola Sabatina (aparecer, falar, curtir, comentar, compartilhar)", value: 65 },
-  { id: "trabalho_missionario",    group: "Comunidade",  category: "Serviço",          text: "Trabalho Missionário na semana",                                   value: 65  },
-  { id: "pequenos_grupos",         group: "Comunidade",  category: "Comunidade",       text: "Participar de Pequenos Grupos",                                    value: 65, note: "por semana" },
-  { id: "apontamentos_7me",        group: "Zelo",        category: "Assiduidade",      text: "Preencher os apontamentos no app 7me",                             value: 60, note: "por semana" },
-  { id: "oferta_caixa_teen",       group: "Zelo",        category: "Generosidade",     text: "Oferta Caixa dos Adolescentes (5 reais por sábado)",               value: 60  },
-  { id: "oferta_es",               group: "Zelo",        category: "Mordomia",         text: "Oferta Escola Sabatina",                                           value: 60  },
-  { id: "pontualidade",            group: "Zelo",        category: "Pontualidade",     text: "Chegar no horário (até as 08:59h)",                                value: 55, noValue: -10, note: "ter entrado na sala dos adolescentes nesse horário (-10 pts se atrasar)" },
-  { id: "quiz_2",                  group: "Missão",      category: "Competição",       text: "Ter ficado em segundo lugar no quiz",                              value: 50,  exclusiveGroup: "quiz-podium" },
-  { id: "arrumar_sala",            group: "Zelo",        category: "Zelo",             text: "Arrumar a sala / cuidar da lousa",                                 value: 45  },
-  { id: "carta_missionaria",       group: "Zelo",        category: "Espiritualidade",  text: "Passar a Carta Missionária",                                       value: 40  },
-  { id: "quiz_3",                  group: "Missão",      category: "Competição",       text: "Ter ficado em terceiro lugar no quiz",                             value: 30,  exclusiveGroup: "quiz-podium" },
-  { id: "auditoria_colegas",       group: "Comunidade",  category: "Auditoria",        text: "Conferiu as respostas dos colegas",                                value: 25, note: "fazer auditoria para ver se está tudo correto" },
-  { id: "orar_publico",            group: "Missão",      category: "Missão real",      text: "Orar em Público",                                                  value: 20  },
-  { id: "assinatura_licao",        group: "Zelo",        category: "Compromisso",      text: "Assinatura ativa da Lição Teen",                                   value: 5, noValue: -5, note: "Obrigatório todo sábado: +5 pts se tiver · -5 pts se não tiver" },
+const QUESTION_SECTIONS = [
+  { id: 'obrigatorios', title: '1. Obrigatórios do Sábado', subtitle: 'Cumpriu = ganha pontos · Não cumpriu = desconta automaticamente', tone: 'mandatory' },
+  { id: 'lideranca',    title: '2. Liderança, Missão & Debate', subtitle: 'Atividades de maior peso (não fazer = 0 pts)', tone: 'highlight' },
+  { id: 'rotina',       title: '3. Rotina Semanal & Sala', subtitle: 'Atividades do dia a dia (não fazer = 0 pts)', tone: 'routine' },
+  { id: 'penalidades',  title: '4. Penalidades Diretas', subtitle: 'Marque "Aplicar" somente se ocorreu hoje', tone: 'penalty' }
+];
 
-  // ─── PENALIDADES (PONTOS NEGATIVOS — TEMPORADA 2027) ───
-  { id: "penalidade_debate",       group: "Penalidades", category: "Penalidade Grave", text: "Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo", value: -75, isPenalty: true, note: "Penalização por ausência ou falta de preparo no Debate Mensal" },
-  { id: "penalidade_falta_es",     group: "Penalidades", category: "Penalidade",       text: "Faltou à Escola Sabatina sem justificativa",                       value: -50, isPenalty: true, note: "Desconto por ausência na classe no sábado" },
-  { id: "penalidade_atraso",       group: "Penalidades", category: "Penalidade",       text: "Chegou atrasado ou não participou da discussão da sala",           value: -25, isPenalty: true, note: "Desconto por atraso relevante ou descompromisso na dinâmica" }
+const questions = [
+  // ─── 1. OBRIGATÓRIOS DO SÁBADO ───
+  { id: "livro_ano",               section: "obrigatorios", group: "Estudo",      category: "Estudo Profundo",  text: "Resumo do Livro do Ano (O Grande Conflito)",         value: 100, noValue: -15, note: "Manuscrito (40–50 linhas) + explicação oral para Felipe ou Fernanda" },
+  { id: "estudo_diario",           section: "obrigatorios", group: "Estudo",      category: "Devoção Diária",   text: "Estudo Diário (Lição + Bíblia os 7 dias)",           value: 50,  noValue: -15, note: "Todos os 7 dias da semana (ler correndo na sexta/sábado não conta)" },
+  { id: "pontualidade",            section: "obrigatorios", group: "Zelo",        category: "Pontualidade",     text: "Pontualidade (dentro da sala até 08h59)",            value: 55,  noValue: -10, note: "Estar na sala até 08h59 · entrar após 09h00 desconta -10" },
+  { id: "assinatura_licao",        section: "obrigatorios", group: "Zelo",        category: "Compromisso",      text: "Assinatura ativa da Lição Teen",                     value: 5,   noValue: -5,  note: "Física ou digital · sem assinatura desconta -5 por sábado" },
+
+  // ─── 2. LIDERANÇA, MISSÃO & DEBATE ───
+  { id: "dirigir_es",              section: "lideranca",    group: "Liderança",   category: "Liderança",        text: "Dirigir a Escola Sabatina",                          value: 150, note: "Planejar e conduzir a aula toda" },
+  { id: "visitas_nao_adventistas", section: "lideranca",    group: "Missão",      category: "Missão Especial",  text: "Trazer visita NÃO adventista",                       value: 110, note: "Amigo não adventista na sala (1º critério de desempate)" },
+  { id: "passar_licao",            section: "lideranca",    group: "Estudo",      category: "Estudo Diário",    text: "Passar a Lição da Escola Sabatina",                  value: 105, note: "Conduzir a lição com estudo prévio" },
+  { id: "inovacao_sala",           section: "lideranca",    group: "Liderança",   category: "Iniciativa",       text: "Inovação aplicada na sala",                          value: 100, note: "Ideia aprovada e colocada em prática" },
+  { id: "instrutor_biblico",       section: "lideranca",    group: "Missão",      category: "Missão",           text: "Ser Instrutor Bíblico",                              value: 90,  note: "Dar estudo bíblico regular a interessado" },
+  { id: "debate_mensal_bonus",     section: "lideranca",    group: "Estudo",      category: "Debate",           text: "Apresentou o Debate Mensal preparado",               value: 80,  note: "Último sábado do mês, com Bíblia e fontes oficiais" },
+  { id: "quiz_1",                  section: "lideranca",    group: "Missão",      category: "Competição",       text: "1º lugar no Quiz / Kahoot",                          value: 75,  exclusiveGroup: "quiz-podium", note: "Sem cola · apenas uma posição no pódio" },
+  { id: "quiz_2",                  section: "lideranca",    group: "Missão",      category: "Competição",       text: "2º lugar no Quiz / Kahoot",                          value: 50,  exclusiveGroup: "quiz-podium", note: "Sem cola · apenas uma posição no pódio" },
+  { id: "quiz_3",                  section: "lideranca",    group: "Missão",      category: "Competição",       text: "3º lugar no Quiz / Kahoot",                          value: 30,  exclusiveGroup: "quiz-podium", note: "Sem cola · apenas uma posição no pódio" },
+
+  // ─── 3. ROTINA SEMANAL & SALA ───
+  { id: "redes_sociais",           section: "rotina",       group: "Missão",      category: "Engajamento",      text: "Participação nas Redes Sociais da ES",               value: 65,  note: "Aparecer, falar, curtir, comentar e compartilhar" },
+  { id: "trabalho_missionario",    section: "rotina",       group: "Comunidade",  category: "Serviço",          text: "Trabalho Missionário na semana",                     value: 65,  note: "Ação prática missionária" },
+  { id: "pequenos_grupos",         section: "rotina",       group: "Comunidade",  category: "Comunidade",       text: "Participar de Pequeno Grupo (PG)",                   value: 65,  note: "Presença semanal no PG" },
+  { id: "apontamentos_7me",        section: "rotina",       group: "Zelo",        category: "Assiduidade",      text: "Apontamentos no app 7me",                            value: 60,  note: "Preenchido na semana" },
+  { id: "oferta_caixa_teen",       section: "rotina",       group: "Zelo",        category: "Generosidade",     text: "Oferta Caixa Teen (R$ 5)",                           value: 60,  note: "Contribuição para o caixa da sala" },
+  { id: "oferta_es",               section: "rotina",       group: "Zelo",        category: "Mordomia",         text: "Oferta da Escola Sabatina",                          value: 60,  note: "Oferta missionária do sábado" },
+  { id: "arrumar_sala",            section: "rotina",       group: "Zelo",        category: "Zelo",             text: "Arrumar a sala / cuidar da lousa",                   value: 45,  note: "Organizar cadeiras, lixo e lousa no final" },
+  { id: "carta_missionaria",       section: "rotina",       group: "Zelo",        category: "Espiritualidade",  text: "Passar a Carta Missionária",                         value: 40,  note: "Leitura clara e preparada do Informativo" },
+  { id: "auditoria_colegas",       section: "rotina",       group: "Comunidade",  category: "Auditoria",        text: "Auditoria no App dos colegas",                       value: 25,  note: "Conferir lançamentos com honestidade" },
+  { id: "orar_publico",            section: "rotina",       group: "Missão",      category: "Missão real",      text: "Orar em público na sala",                            value: 20,  note: "Oração na abertura ou encerramento" },
+
+  // ─── 4. PENALIDADES DIRETAS (PONTOS NEGATIVOS — TEMPORADA 2027) ───
+  { id: "penalidade_debate",       section: "penalidades",  group: "Penalidades", category: "Penalidade Grave", text: "Debate Mensal: faltou ou veio sem estudo",           value: -75, isPenalty: true, note: "Para quem foi sorteado e não preparou ou faltou" },
+  { id: "penalidade_falta_es",     section: "penalidades",  group: "Penalidades", category: "Penalidade",       text: "Faltou à Escola Sabatina sem justificativa",         value: -50, isPenalty: true, note: "Ausência sem aviso válido aos líderes" },
+  { id: "penalidade_atraso",       section: "penalidades",  group: "Penalidades", category: "Penalidade",       text: "Atraso relevante ou não participou da aula",         value: -25, isPenalty: true, note: "Descompromisso na discussão da sala" }
 ];
 
 /**
@@ -302,6 +314,14 @@ const DEBATE_TOPICS = [
     }
   }
 ];
+
+/**
+ * Retorna automaticamente o próximo Debate Mensal com base na data local.
+ * Se todas as 5 datas do semestre já passaram, retorna o último tema.
+ */
+function getUpcomingDebateTopic(todayISO = getLocalDateISO()) {
+  return DEBATE_TOPICS.find(t => t.date >= todayISO) || DEBATE_TOPICS[DEBATE_TOPICS.length - 1];
+}
 
 /**
  * Roteiro Oficial em Sala — Debate Mensal (25 minutos totais)

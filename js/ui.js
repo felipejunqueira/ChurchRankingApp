@@ -55,8 +55,7 @@ const AppState = {
       const q = questions[idx];
       if (!q) return acc;
       if (choice === 'yes') return acc + Number(q.value || 0);
-      const noVal = Number(q.noValue || 0);
-      if (noVal < 0) return acc + noVal;
+      if (choice === 'no') return acc + Number(q.noValue || 0);
       return acc;
     }, 0);
   },
@@ -83,7 +82,7 @@ const AppState = {
   },
   getPendingMandatoryCount() {
     return questions.reduce((acc, q, idx) => {
-      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] !== 'yes') {
+      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] === null) {
         return acc + 1;
       }
       return acc;
@@ -91,7 +90,7 @@ const AppState = {
   },
   getPendingMandatoryPenalty() {
     return questions.reduce((acc, q, idx) => {
-      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] !== 'yes') {
+      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] === null) {
         return acc + Number(q.noValue || 0);
       }
       return acc;
@@ -775,24 +774,62 @@ function onSelectChange(val) {
   selectTeen(val, !isRegistered);
 }
 
+const DEFAULT_QUESTION_SECTIONS = [
+  { id: 'obrigatorios', label: 'Obrigatórios', subtitle: 'Compromissos semanais que descontam pontos se não cumpridos', tone: 'amber' },
+  { id: 'lideranca', label: 'Liderança & Missão', subtitle: 'Atuação na classe, visitas, estudos bíblicos e debates', tone: 'indigo' },
+  { id: 'rotina', label: 'Rotina', subtitle: 'Zelo, ofertas, apontamentos e participação da semana', tone: 'slate' },
+  { id: 'penalidades', label: 'Penalidades', subtitle: 'Descontos por ausência, atraso ou falta no debate', tone: 'rose' }
+];
+
+const SECTION_TONE_FALLBACKS = {
+  obrigatorios: 'amber',
+  lideranca: 'indigo',
+  rotina: 'slate',
+  penalidades: 'rose'
+};
+
+function getQuestionSections() {
+  if (typeof QUESTION_SECTIONS !== 'undefined' && Array.isArray(QUESTION_SECTIONS) && QUESTION_SECTIONS.length > 0) {
+    return QUESTION_SECTIONS.map(sec => ({
+      id: sec.id,
+      label: sec.label || sec.title || sec.id,
+      subtitle: sec.subtitle || sec.description || '',
+      tone: sec.tone || SECTION_TONE_FALLBACKS[sec.id] || 'slate'
+    }));
+  }
+  return DEFAULT_QUESTION_SECTIONS;
+}
+
+function getQuestionSectionId(q) {
+  if (q && q.section) return q.section;
+  if (q && (q.isPenalty || Number(q.value || 0) < 0)) return 'penalidades';
+  if (q && Number(q.noValue || 0) < 0) return 'obrigatorios';
+  if (q && (q.group === 'Liderança' || q.group === 'Missão')) return 'lideranca';
+  return 'rotina';
+}
+
 function updateCategoryPillsCounts() {
   const pills = document.querySelectorAll('#filterPills .pill-btn');
   if (!pills.length) return;
 
+  const sections = getQuestionSections();
+  const labelMap = { all: 'Todos' };
+  sections.forEach(s => {
+    labelMap[s.id] = s.label;
+  });
+
   pills.forEach(btn => {
-    const cat = btn.dataset.category || 'all';
+    const secId = btn.dataset.section || btn.dataset.category || 'all';
     const matchingIndices = [];
     questions.forEach((q, idx) => {
-      if (cat === 'all' || q.group === cat) matchingIndices.push(idx);
+      if (secId === 'all' || getQuestionSectionId(q) === secId) matchingIndices.push(idx);
     });
-    const yesInCat = matchingIndices.filter(idx => AppState.getAnswer(idx) === 'yes').length;
-    const baseLabel = cat === 'all'
-      ? 'Todos'
-      : (cat === 'Zelo' ? 'Zelo & Oferta' : cat);
+    const yesInSec = matchingIndices.filter(idx => AppState.getAnswer(idx) === 'yes').length;
+    const baseLabel = labelMap[secId] || secId;
 
-    if (yesInCat > 0) {
-      const symbol = cat === 'Penalidades' ? '⚠' : '✓';
-      btn.textContent = `${baseLabel} (${matchingIndices.length} · ${symbol}${yesInCat})`;
+    if (yesInSec > 0) {
+      const symbol = secId === 'penalidades' ? '⚠' : '✓';
+      btn.textContent = `${baseLabel} (${matchingIndices.length} · ${symbol}${yesInSec})`;
     } else {
       btn.textContent = `${baseLabel} (${matchingIndices.length})`;
     }
@@ -804,61 +841,102 @@ function buildQuestionsUI() {
   if (!list) return;
   list.innerHTML = '';
 
+  const sections = getQuestionSections();
+  const grouped = new Map();
+  sections.forEach(sec => grouped.set(sec.id, []));
+
   questions.forEach((q, i) => {
-    const currentChoice = AppState.getAnswer(i);
-    const isVisible = checkCategoryMatch(q, AppState.activeCategory);
-    const isPenalty = Boolean(q.isPenalty || Number(q.value || 0) < 0);
-    const isMandatory = Number(q.noValue || 0) < 0;
-    const badgeSignClass = getSignClass(q.value);
+    const secId = getQuestionSectionId(q);
+    if (!grouped.has(secId)) grouped.set(secId, []);
+    grouped.get(secId).push({ q, i });
+  });
 
-    const card = document.createElement('div');
-    const cardClasses = ['question-card'];
-    if (isPenalty) cardClasses.push('is-penalty');
-    if (isMandatory) cardClasses.push('is-mandatory');
-    if (currentChoice === 'yes') cardClasses.push('answered-yes');
-    if (currentChoice === 'no') cardClasses.push('answered-no');
-    card.className = cardClasses.join(' ');
-    card.id = `card-${i}`;
-    card.hidden = !isVisible;
+  sections.forEach(sec => {
+    const items = grouped.get(sec.id) || [];
+    if (items.length === 0) return;
 
-    const mandatoryPillHtml = isMandatory
-      ? `<span class="q-mandatory-pill">Obrigatório (${formatSignedPoints(q.noValue)} se não)</span>`
-      : '';
+    const isSectionVisible = AppState.activeCategory === 'all' || AppState.activeCategory === sec.id;
+    const groupEl = document.createElement('div');
+    groupEl.className = `q-section-group tone-${sec.tone}`;
+    groupEl.dataset.section = sec.id;
+    groupEl.hidden = !isSectionVisible;
 
-    card.innerHTML = `
-      <div class="q-top-row">
-        <div class="q-body">
-          <div class="q-tags-row">
-            <span class="q-cat-tag">${escapeHtml(q.category)}</span>
-            ${mandatoryPillHtml}
-          </div>
-          <div class="q-text">${escapeHtml(q.text)}</div>
-          ${q.note ? `<div class="q-note">${escapeHtml(q.note)}</div>` : ''}
+    groupEl.innerHTML = `
+      <div class="q-section-header">
+        <div class="q-section-title-row">
+          <span class="q-section-title">${escapeHtml(sec.label)}</span>
+          <span class="q-section-count">${items.length} ${items.length === 1 ? 'item' : 'itens'}</span>
         </div>
-        <span class="q-points-badge${badgeSignClass}">${formatSignedPoints(q.value)} pts</span>
+        ${sec.subtitle ? `<p class="q-section-subtitle">${escapeHtml(sec.subtitle)}</p>` : ''}
       </div>
-      <div class="btn-group">
-        <button
-          type="button"
-          class="btn-choice btn-yes${currentChoice === 'yes' ? ' selected' : ''}"
-          id="yes-${i}"
-          aria-pressed="${currentChoice === 'yes' ? 'true' : 'false'}"
-          onclick="answer(${i}, 'yes')"
-        >
-          ${isPenalty ? `Aplicar (${formatSignedPoints(q.value)})` : `Sim (${formatSignedPoints(q.value)})`}
-        </button>
-        <button
-          type="button"
-          class="btn-choice btn-no${currentChoice === 'no' ? ' selected' : ''}"
-          id="no-${i}"
-          aria-pressed="${currentChoice === 'no' ? 'true' : 'false'}"
-          onclick="answer(${i}, 'no')"
-        >
-          ${isMandatory ? `Não (${formatSignedPoints(q.noValue)} pts)` : 'Não (0 pts)'}
-        </button>
-      </div>
+      <div class="q-section-cards"></div>
     `;
-    list.appendChild(card);
+
+    const cardsWrap = groupEl.querySelector('.q-section-cards');
+
+    items.forEach(({ q, i }) => {
+      const currentChoice = AppState.getAnswer(i);
+      const isPenalty = Boolean(q.isPenalty || Number(q.value || 0) < 0);
+      const isMandatory = Number(q.noValue || 0) < 0;
+      const badgeSignClass = getSignClass(q.value);
+
+      const card = document.createElement('div');
+      const cardClasses = ['question-card'];
+      if (isPenalty) cardClasses.push('is-penalty');
+      if (isMandatory) cardClasses.push('is-mandatory');
+      if (currentChoice === 'yes') cardClasses.push('answered-yes');
+      if (currentChoice === 'no') cardClasses.push('answered-no');
+      card.className = cardClasses.join(' ');
+      card.id = `card-${i}`;
+
+      const mandatoryPillHtml = isMandatory
+        ? `<span class="q-mandatory-pill">Obrigatório (${formatSignedPoints(q.noValue)} se não)</span>`
+        : '';
+
+      const yesBtnLabel = isPenalty
+        ? `Aplicar (${formatSignedPoints(q.value)})`
+        : `Sim (${formatSignedPoints(q.value)})`;
+      const noBtnLabel = isPenalty
+        ? 'Não (0)'
+        : (isMandatory ? `Não (${formatSignedPoints(q.noValue)})` : 'Não');
+
+      card.innerHTML = `
+        <div class="q-top-row">
+          <div class="q-body">
+            <div class="q-tags-row">
+              <span class="q-cat-tag">${escapeHtml(q.category)}</span>
+              ${mandatoryPillHtml}
+            </div>
+            <div class="q-text">${escapeHtml(q.text)}</div>
+            ${q.note ? `<div class="q-note">${escapeHtml(q.note)}</div>` : ''}
+          </div>
+          <span class="q-points-badge${badgeSignClass}">${formatSignedPoints(q.value)} pts</span>
+        </div>
+        <div class="btn-group">
+          <button
+            type="button"
+            class="btn-choice btn-yes${currentChoice === 'yes' ? ' selected' : ''}"
+            id="yes-${i}"
+            aria-pressed="${currentChoice === 'yes' ? 'true' : 'false'}"
+            onclick="answer(${i}, 'yes')"
+          >
+            ${yesBtnLabel}
+          </button>
+          <button
+            type="button"
+            class="btn-choice btn-no${currentChoice === 'no' ? ' selected' : ''}"
+            id="no-${i}"
+            aria-pressed="${currentChoice === 'no' ? 'true' : 'false'}"
+            onclick="answer(${i}, 'no')"
+          >
+            ${noBtnLabel}
+          </button>
+        </div>
+      `;
+      cardsWrap.appendChild(card);
+    });
+
+    list.appendChild(groupEl);
   });
 
   updateCategoryPillsCounts();
@@ -866,22 +944,21 @@ function buildQuestionsUI() {
 }
 
 function checkCategoryMatch(question, filter) {
-  return filter === 'all' || question.group === filter;
+  return filter === 'all' || getQuestionSectionId(question) === filter;
 }
 
-function filterCategory(cat, btn) {
-  AppState.activeCategory = cat;
-  document.querySelectorAll('.pill-btn').forEach(b => {
-    const isActive = btn ? b === btn : b.dataset.category === cat;
+function filterCategory(sectionId, btn) {
+  AppState.activeCategory = sectionId || 'all';
+  document.querySelectorAll('#filterPills .pill-btn').forEach(b => {
+    const bSec = b.dataset.section || b.dataset.category || 'all';
+    const isActive = btn ? b === btn : bSec === AppState.activeCategory;
     b.classList.toggle('active', isActive);
     b.setAttribute('aria-pressed', String(isActive));
   });
 
-  questions.forEach((q, i) => {
-    const card = document.getElementById(`card-${i}`);
-    if (card) {
-      card.hidden = !checkCategoryMatch(q, cat);
-    }
+  document.querySelectorAll('#questionsList .q-section-group').forEach(groupEl => {
+    const secId = groupEl.dataset.section || '';
+    groupEl.hidden = !(AppState.activeCategory === 'all' || secId === AppState.activeCategory);
   });
 }
 
@@ -946,8 +1023,18 @@ function updateStickySummary() {
   const pendingMand = AppState.getPendingMandatoryCount();
   const pendingMandPts = AppState.getPendingMandatoryPenalty();
 
-  badge.classList.toggle('has-items', posYes > 0);
-  badge.classList.toggle('has-penalties', penYes > 0 || pendingMand > 0);
+  badge.classList.toggle('has-items', posYes > 0 && penYes === 0 && pendingMand === 0);
+  badge.classList.toggle('has-pending', pendingMand > 0 && penYes === 0);
+  badge.classList.toggle('has-penalties', penYes > 0);
+
+  if (posYes === 0 && penYes === 0) {
+    if (pendingMand > 0) {
+      textEl.textContent = `${pendingMand} ${pendingMand === 1 ? 'obrigatório pendente' : 'obrigatórios pendentes'}`;
+    } else {
+      textEl.textContent = '0 atividades marcadas';
+    }
+    return;
+  }
 
   const parts = [
     `${posYes} ${posYes === 1 ? 'atividade' : 'atividades'}`
@@ -956,7 +1043,7 @@ function updateStickySummary() {
     parts.push(`${penYes} ${penYes === 1 ? 'penalidade' : 'penalidades'}`);
   }
   if (pendingMand > 0) {
-    parts.push(`${pendingMand} obrig. (${formatSignedPoints(pendingMandPts)} pts)`);
+    parts.push(`${pendingMand} obrig. em branco (${formatSignedPoints(pendingMandPts)} pts)`);
   }
 
   textEl.textContent = parts.join(' · ');
@@ -1013,7 +1100,7 @@ function updateProgress() {
     chips.push(`<span class="breakdown-chip no">${noCount} Não</span>`);
     if (pendingMand > 0) {
       chips.push(
-        `<span class="breakdown-chip mandatory-pending">${pendingMand} ${pendingMand === 1 ? 'obrigatório pendente' : 'obrigatórios pendentes'} (${formatSignedPoints(pendingMandPts)} pts)</span>`
+        `<span class="breakdown-chip mandatory-pending">${pendingMand} ${pendingMand === 1 ? 'obrigatório em branco' : 'obrigatórios em branco'} (${formatSignedPoints(pendingMandPts)} pts se não marcados)</span>`
       );
     }
     chips.push(`<span class="breakdown-chip blank">${blankCount} em branco</span>`);
@@ -1038,10 +1125,11 @@ function resetAll() {
 }
 
 function normalizeSeasonId(season) {
-  if (season === '2026' || season === '2027-1' || season === '2027-2') {
+  if (season === '2027-1' || season === '2027-2') {
     return season;
   }
-  return getInitialActiveSeason();
+  const fallback = getInitialActiveSeason();
+  return (fallback === '2027-2') ? '2027-2' : '2027-1';
 }
 
 function setRankingSeason(season) {
@@ -1187,33 +1275,29 @@ function getSortedAllRecords(season = AppState.activeSeason) {
 }
 
 function getSeasonHeadingText(season) {
-  if (season === '2026') {
-    return 'Classificação Geral — Arquivo 2026 (Somente Leitura)';
-  }
   if (season === '2027-2') {
-    return 'Classificação Geral — 2ª Temporada 2027 (24/07 a 04/12)';
+    return '2ª Temporada 2027';
   }
-  return 'Classificação Geral — 1ª Temporada 2027 (06/02 a 17/07)';
+  return '1ª Temporada 2027';
 }
 
 function buildGoalProgressHtml(totalPoints) {
-  const prizeMin = (typeof RANKING_GOALS !== 'undefined' && Number(RANKING_GOALS.prizeMin)) ? Number(RANKING_GOALS.prizeMin) : 2000;
-  const specialMin = (typeof RANKING_GOALS !== 'undefined' && Number(RANKING_GOALS.specialEventMin)) ? Number(RANKING_GOALS.specialEventMin) : 5000;
+  const prizeMin = (typeof RANKING_GOALS !== 'undefined' && Number(RANKING_GOALS.prizeMin)) ? Number(RANKING_GOALS.prizeMin) : 5000;
+  const specialMin = (typeof RANKING_GOALS !== 'undefined' && Number(RANKING_GOALS.specialEventMin)) ? Number(RANKING_GOALS.specialEventMin) : 10000;
   const pts = Number(totalPoints || 0);
-  const clampedPts = Math.max(0, pts);
-  const pct = Math.min(100, Math.round((clampedPts / specialMin) * 100));
+  const pct = Math.max(0, Math.min(100, Math.round((pts / specialMin) * 100)));
   const milestonePct = Math.round((prizeMin / specialMin) * 100);
 
   let statusText = '';
   let statusClass = '';
   if (pts >= specialMin) {
-    statusText = 'Meta 5k atingida!';
+    statusText = 'Meta 10k atingida!';
     statusClass = ' is-special';
   } else if (pts >= prizeMin) {
-    statusText = `Meta 2k atingida! · Faltam ${(specialMin - pts).toLocaleString('pt-BR')} pts p/ 5k`;
+    statusText = `Meta 5k atingida · Faltam ${(specialMin - pts).toLocaleString('pt-BR')} p/ 10k`;
     statusClass = ' is-prize';
   } else {
-    statusText = `Faltam ${(prizeMin - pts).toLocaleString('pt-BR')} pts p/ 2k`;
+    statusText = `Faltam ${(prizeMin - pts).toLocaleString('pt-BR')} pts p/ 5k (Prêmio)`;
   }
 
   return `
@@ -1224,7 +1308,7 @@ function buildGoalProgressHtml(totalPoints) {
       </div>
       <div class="goal-meta-row">
         <span class="goal-status-badge${statusClass}">${escapeHtml(statusText)}</span>
-        <span class="goal-scale-label">2k / 5k pts</span>
+        <span class="goal-scale-label">5k / 10k pts</span>
       </div>
     </div>
   `;
@@ -1589,11 +1673,7 @@ function renderAuditHistory(preloadedAll) {
       recent.appendChild(groupHeader);
     }
 
-    const computedSum =
-      yesItems.reduce((acc, item) => acc + Number(item.value || 0), 0) +
-      noItems.reduce((acc, item) => acc + Number(item.noValue || 0), 0);
     const totalNum = Number(sub.total || 0);
-    const hasSumMismatch = !historic && (yesItems.length > 0 || deductedNoItems.length > 0) && computedSum !== totalNum;
 
     const shareAuditCode = auditCode || (!historic ? generateAuditCode(sub.name, sub.date, sub.total) : '');
     const waUrl = buildWhatsAppShareUrl({
@@ -1616,7 +1696,6 @@ function renderAuditHistory(preloadedAll) {
         <span class="audit-pill ${waConfirmed ? 'wa-ok' : 'wa-pending'}">
           ${waConfirmed ? '✓ WhatsApp confirmado' : 'Aguardando WhatsApp'}
         </span>
-        ${hasSumMismatch ? '<span class="audit-pill integrity-warn">Soma divergente</span>' : ''}
       `;
 
     let previewHtml = '';
@@ -1648,9 +1727,7 @@ function renderAuditHistory(preloadedAll) {
       ].filter(Boolean);
       const metaSummaryText = metaParts.join(' · ');
 
-      const integrityHtml = hasSumMismatch
-        ? `<span class="audit-integrity-warn">Soma dos itens (${formatSignedPoints(computedSum)}) ≠ ${formatSignedPoints(totalNum)} pts</span>`
-        : `<span class="audit-integrity-ok">✓ Soma conferida: ${formatSignedPoints(totalNum)} pts</span>`;
+      const integrityHtml = `<span class="audit-integrity-ok">✓ Total registrado: ${formatSignedPoints(totalNum)} pts</span>`;
 
       const yesListHtml = positiveYesItems.length > 0
         ? `

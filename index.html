@@ -101,13 +101,10 @@
         <div class="student-card-title" id="studentSelectTitle">
           1. Quem está preenchendo?
         </div>
-        <div class="auto-date-badge">
-          <span id="displayCurrentDate">Carregando data...</span>
-        </div>
       </div>
 
       <div class="score-date-row">
-        <label class="score-date-label" for="scoreDateInput">Data do Lançamento</label>
+        <label class="score-date-label" for="scoreDateInput">Data do Sábado</label>
         <div class="score-date-controls">
           <input
             type="date"
@@ -182,19 +179,17 @@
       </div>
     </section>
 
-    <!-- FILTRO DE CATEGORIAS -->
-    <div class="filter-pills" id="filterPills" role="group" aria-label="Filtrar atividades por categoria">
-      <button type="button" class="pill-btn active" data-category="all" aria-pressed="true" onclick="filterCategory('all', this)">Todos (26)</button>
-      <button type="button" class="pill-btn" data-category="Liderança" aria-pressed="false" onclick="filterCategory('Liderança', this)">Liderança (2)</button>
-      <button type="button" class="pill-btn" data-category="Missão" aria-pressed="false" onclick="filterCategory('Missão', this)">Missão (7)</button>
-      <button type="button" class="pill-btn" data-category="Estudo" aria-pressed="false" onclick="filterCategory('Estudo', this)">Estudo (4)</button>
-      <button type="button" class="pill-btn" data-category="Comunidade" aria-pressed="false" onclick="filterCategory('Comunidade', this)">Comunidade (3)</button>
-      <button type="button" class="pill-btn" data-category="Zelo" aria-pressed="false" onclick="filterCategory('Zelo', this)">Zelo &amp; Oferta (7)</button>
-      <button type="button" class="pill-btn pill-penalty" data-category="Penalidades" aria-pressed="false" onclick="filterCategory('Penalidades', this)">Penalidades (3)</button>
+    <!-- FILTRO DE SEÇÕES -->
+    <div class="filter-pills" id="filterPills" role="group" aria-label="Filtrar atividades por seção">
+      <button type="button" class="pill-btn active" data-section="all" aria-pressed="true" onclick="filterCategory('all', this)">Todos</button>
+      <button type="button" class="pill-btn" data-section="obrigatorios" aria-pressed="false" onclick="filterCategory('obrigatorios', this)">Obrigatórios (4)</button>
+      <button type="button" class="pill-btn" data-section="lideranca" aria-pressed="false" onclick="filterCategory('lideranca', this)">Liderança &amp; Missão</button>
+      <button type="button" class="pill-btn" data-section="rotina" aria-pressed="false" onclick="filterCategory('rotina', this)">Rotina</button>
+      <button type="button" class="pill-btn pill-penalty" data-section="penalidades" aria-pressed="false" onclick="filterCategory('penalidades', this)">Penalidades (3)</button>
     </div>
 
     <div class="questions-helper-note">
-      Toque em <strong>Sim</strong> no que você cumpriu (ou <strong>Aplicar</strong> em caso de penalidade). Obrigatórios não marcados descontam automaticamente (-15 / -10 / -5 pts).
+      Toque em <strong>Sim</strong> ou <strong>Não</strong>. Itens obrigatórios não cumpridos descontam pontos automaticamente.
     </div>
 
     <div class="questions-list" id="questionsList"></div>
@@ -202,96 +197,45 @@
   </div>
 
   <!-- ═══════════ ABA 2: DEBATE MENSAL (ÚLTIMO SÁBADO) · TEMPORADA 2027 ═══════════ -->
-  <div id="tabDebates" class="tab-content" role="tabpanel" aria-labelledby="tabDebatesBtn" hidden>
-
-    <section class="debate-setup-card" aria-labelledby="debateSetupTitle">
-      <div class="debate-setup-header">
-        <div>
-          <span class="debate-kicker">Debate Mensal (Último Sábado) · Temporada 2027</span>
-          <h2 id="debateSetupTitle">Debate Mensal (Último Sábado) · Temporada 2027</h2>
-          <p>Sorteie com 2 semanas de antecedência o Grupo A (Defesa Bíblica/IASD) e o Grupo B (Objeções Culturais) para o último sábado do mês (roteiro de 25 min).</p>
-        </div>
+  <section id="tabDebates" class="tab-content tab-panel" role="tabpanel" aria-labelledby="tabDebatesBtn" hidden>
+    <div class="debate-shell">
+      <div class="debate-top-head">
+        <h2>Debate Mensal · 2027</h2>
+        <p class="debate-subtitle">Último sábado de cada mês · temas fixos e sorteio 50/50 automático.</p>
       </div>
-
-      <div class="debate-controls-grid">
-        <label class="debate-field">
-          <span>Último Sábado do Mês (Data do Debate)</span>
-          <input type="date" id="debateTargetDate" min="2027-02-06" onchange="onDebateDateChange(this.value)" />
-        </label>
-
-        <label class="debate-field">
-          <span>Tamanho dos Grupos</span>
-          <select id="debateGroupSize" onchange="onDebateGroupSizeChange(this.value)">
-            <option value="2">2 adolescentes por grupo (4 no total)</option>
-            <option value="3" selected>3 adolescentes por grupo (6 no total)</option>
-            <option value="4">4 adolescentes por grupo (8 no total)</option>
-            <option value="half">Dividir toda a sala em 2 metades</option>
-          </select>
-        </label>
-
-        <label class="debate-field debate-field-wide">
-          <span>Tema da Discussão</span>
-          <select id="debateTopicSelect" onchange="onDebateTopicModeChange(this.value)">
-            <option value="random">Sortear tema inédito automaticamente</option>
-          </select>
-        </label>
-      </div>
-
-      <details class="debate-eligible-details">
-        <summary>
-          <span>Adolescentes elegíveis no sorteio</span>
-          <strong id="debateEligibleCount">12 selecionados</strong>
-        </summary>
-        <div class="debate-eligible-toolbar">
-          <button type="button" class="btn-mini-link" onclick="selectAllEligibleTeens(true)">Marcar todos</button>
-          <button type="button" class="btn-mini-link" onclick="selectAllEligibleTeens(false)">Limpar</button>
-        </div>
-        <div class="debate-eligible-chips" id="debateEligibleChips"></div>
-      </details>
-
-      <button type="button" class="btn-run-draw" onclick="runSaturdayDebateDraw()">
-        Sortear Grupos, Tema &amp; Bibliografia
-      </button>
-    </section>
-
-    <div id="activeDebateCardWrap"></div>
-    <div id="debateHistoryList"></div>
-    <div id="debateCatalogWrap"></div>
-
-  </div>
+      <div id="debateSchedulePills" class="debate-schedule-pills" role="tablist" aria-label="Datas oficiais dos debates de 2027"></div>
+      <div id="debateAutoHeader"></div>
+      <div id="activeDebateCardWrap"></div>
+    </div>
+  </section>
 
   <!-- ═══════════ ABA 3: RANKING GERAL & AUDITORIA ═══════════ -->
   <div id="tabRank" class="tab-content" role="tabpanel" aria-labelledby="tabRankBtn" hidden>
 
-    <!-- SELETOR DE TEMPORADA (1ª TEMP 2027 · 2ª TEMP 2027 · ARQUIVO 2026) -->
+    <!-- SELETOR DE TEMPORADA (2027) -->
     <div class="season-switcher" role="group" aria-label="Selecionar temporada do ranking">
-      <button type="button" class="season-btn active" data-season="2027-1" aria-pressed="true" onclick="setRankingSeason('2027-1')">1ª Temp 2027</button>
-      <button type="button" class="season-btn" data-season="2027-2" aria-pressed="false" onclick="setRankingSeason('2027-2')">2ª Temp 2027</button>
-      <button type="button" class="season-btn" data-season="2026" aria-pressed="false" onclick="setRankingSeason('2026')">Arquivo 2026</button>
-    </div>
-
-    <div id="seasonReadOnlyBanner" class="season-readonly-banner" role="status" hidden>
-      Modo consulta (Somente Leitura) — Arquivo histórico de 2026 preservado sem misturar pontos com 2027.
+      <button type="button" class="season-btn active" data-season="2027-1" aria-pressed="true" onclick="setRankingSeason('2027-1')">1ª Temp 2027 (06/02 – 17/07)</button>
+      <button type="button" class="season-btn" data-season="2027-2" aria-pressed="false" onclick="setRankingSeason('2027-2')">2ª Temp 2027 (24/07 – 04/12)</button>
     </div>
 
     <section id="rankingGoalsCard" class="ranking-goals-card" aria-labelledby="rankingGoalsTitle">
-      <h3 class="ranking-goals-title" id="rankingGoalsTitle">Metas &amp; Critérios de Desempate 2027</h3>
+      <h3 class="ranking-goals-title" id="rankingGoalsTitle">Metas &amp; Critérios 2027</h3>
       <div class="ranking-goals-grid">
         <div class="ranking-goal-item">
-          <span class="ranking-goal-label">Meta Premiação Top 3</span>
-          <strong class="ranking-goal-value">2.000 pts/semestre</strong>
+          <span class="ranking-goal-label">Prêmio Top 3</span>
+          <strong class="ranking-goal-value">5.000 pts/semestre</strong>
         </div>
         <div class="ranking-goal-item">
-          <span class="ranking-goal-label">Meta Eventos Especiais</span>
-          <strong class="ranking-goal-value">5.000 pts</strong>
+          <span class="ranking-goal-label">Eventos Especiais</span>
+          <strong class="ranking-goal-value">10.000 pts</strong>
         </div>
         <div class="ranking-goal-item">
-          <span class="ranking-goal-label">Regra de Placar</span>
-          <strong class="ranking-goal-value">Pode ficar negativo (obrigatórios não cumpridos e penalidades)</strong>
+          <span class="ranking-goal-label">Desempate</span>
+          <strong class="ranking-goal-value">1º Visitas não adventistas · 2º Direções de ES</strong>
         </div>
         <div class="ranking-goal-item">
-          <span class="ranking-goal-label">Desempate automático</span>
-          <strong class="ranking-goal-value">1º Mais visitas não adventistas · 2º Mais direções de ES</strong>
+          <span class="ranking-goal-label">Regra</span>
+          <strong class="ranking-goal-value">Placar pode ficar negativo</strong>
         </div>
       </div>
     </section>
@@ -309,7 +253,7 @@
 
     <div class="ranking-toolbar">
       <div>
-        <h3 class="ranking-heading" id="rankingHeadingTitle">Classificação Geral — 1ª Temporada 2027 (06/02 a 17/07)</h3>
+        <h3 class="ranking-heading" id="rankingHeadingTitle">1ª Temporada 2027</h3>
         <p class="ranking-subheading">Toque em um nome para ver as respostas e penalidades.</p>
       </div>
     </div>
@@ -373,9 +317,7 @@
   </div>
 
   <footer class="app-footer">
-    <div class="cloud-badge" id="cloudSyncBadge" role="status" aria-live="polite" title="Status de sincronização com a nuvem">
-      <span class="cloud-dot local"></span> Sincronizado
-    </div>
+    <span class="app-footer-text">Base Teen · IASD São Mateus · 2027</span>
   </footer>
 
 </div>
@@ -408,65 +350,46 @@
   </div>
 </div>
 
-<!-- ═══════════ MODAL DE VERIFICAÇÃO OBRIGATÓRIA NO WHATSAPP ═══════════ -->
-<dialog class="modal-dialog" id="successModal" closedby="none" aria-modal="true" aria-labelledby="modalTeenName">
+<!-- ═══════════ MODAL DE CONFIRMAÇÃO E ENVIO NO WHATSAPP ═══════════ -->
+<dialog class="modal-dialog" id="successModal" aria-modal="true" aria-labelledby="modalTeenName">
   <div class="modal-card">
     <div class="modal-confetti-badge" aria-hidden="true">✓</div>
 
-    <h3 class="modal-title" id="modalTeenName">Pontuação Registrada!</h3>
-    <p class="modal-desc">
-      Agora envie o resumo no grupo do WhatsApp e confirme abaixo.
-    </p>
-
+    <h3 class="modal-title" id="modalTeenName">Pontuação salva no Ranking!</h3>
     <div class="modal-sync-status" id="modalSyncStatus" aria-live="polite">Salvando na nuvem...</div>
 
     <div class="modal-score-box">
       <div class="modal-score-main">
-        <div class="modal-score-val" id="modalFinalScore">+0</div>
+        <div class="modal-score-val" id="modalFinalScore">0 pts</div>
         <div class="modal-score-caption">Pontos da Semana</div>
       </div>
       <div class="modal-audit-row">
-        <span class="modal-audit-label">Código de Auditoria</span>
+        <span class="modal-audit-label">Código</span>
         <code class="modal-audit-code" id="modalAuditCode">#AUD-0000-XX-0</code>
       </div>
     </div>
 
     <div class="modal-items-box">
       <div class="modal-items-header">
-        <span>Respostas que serão enviadas</span>
-        <span class="modal-items-count" id="modalItemsCount">0 de 26 itens</span>
+        <span>Resumo da rodada</span>
+        <span class="modal-items-count" id="modalItemsCount">0 itens</span>
       </div>
       <ul class="modal-items-list" id="modalMarkedItemsList"></ul>
     </div>
 
-    <div class="modal-checklist" id="modalChecklist">
-      <div class="check-step done" id="gateStepSaved">
-        <span class="check-icon" aria-hidden="true">✓</span>
-        <span>Pontuação e respostas salvas no sistema</span>
-      </div>
-      <div class="check-step active" id="gateStepWa">
-        <span class="check-icon" id="gateStepWaIcon" aria-hidden="true">1</span>
-        <span id="gateStepWaText">Toque no botão verde abaixo para enviar no WhatsApp</span>
-      </div>
-      <div class="check-step pending" id="gateStepConfirm">
-        <span class="check-icon" id="gateStepConfirmIcon" aria-hidden="true">2</span>
-        <span id="gateStepConfirmText">Após enviar no grupo, confirme para ver na Auditoria</span>
-      </div>
-    </div>
-
-    <p class="modal-gate-warning" id="modalGateWarning" role="status" aria-live="polite">
-      Toque primeiro no botão verde do WhatsApp, envie no grupo e depois confirme abaixo.
+    <p class="modal-wa-note">
+      Envie o comprovante no grupo do WhatsApp para a liderança conferir.
     </p>
 
     <div class="modal-btns">
       <a href="#" id="modalWaBtn" target="_blank" rel="noopener" class="btn-wa-share">
-        Abrir e Enviar no WhatsApp
+        Enviar no WhatsApp
       </a>
       <button type="button" id="modalCopyWaBtn" class="btn-wa-copy" onclick="copyModalWhatsAppText()">
-        Copiar mensagem para o WhatsApp
+        Copiar texto
       </button>
-      <button type="button" id="modalConfirmBtn" class="btn-wa-confirm" onclick="confirmWhatsAppGate()" disabled>
-        Confirmo que enviei no Grupo do WhatsApp
+      <button type="button" id="modalConfirmBtn" class="btn-wa-confirm" onclick="confirmWhatsAppGate()">
+        Ver no Ranking
       </button>
     </div>
   </div>

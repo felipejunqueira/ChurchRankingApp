@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pontos-es-v42';
+const CACHE_NAME = 'pontos-es-v43';
 
 // Core files only — fonts load from network (or cache if already fetched)
 const CORE_ASSETS = [
