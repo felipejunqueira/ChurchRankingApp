@@ -798,12 +798,29 @@
 }
 
 .q-note {
-  font-size: 0.8rem;
-  color: var(--text-3);
-  margin-top: 4px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: block;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text-2);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 8px;
+  margin-top: 6px;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.question-card.is-mandatory .q-note {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--accent-gold-dark);
+}
+
+.question-card.is-penalty .q-note {
+  background: #fff1f2;
+  border-color: var(--danger-border);
+  color: #991b1b;
 }
 
 /* Botões Sim / Não */

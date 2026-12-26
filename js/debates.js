@@ -14,15 +14,22 @@ const DEBATE_OUTCOME_DEFS = {
   present: {
     id: 'debate_mensal_bonus',
     category: 'Debate',
-    text: 'Apresentou o tema sorteado no Debate Mensal (Último Sábado) com base bíblica e fontes oficiais',
-    legacyText: 'Apresentou o tema sorteado no Debate com base bíblica e fontes da igreja',
-    value: 80
+    text: 'Participou sério do Debate Mensal',
+    legacyTexts: [
+      'Apresentou o tema sorteado no Debate Mensal (Último Sábado) com base bíblica e fontes oficiais',
+      'Apresentou o tema sorteado no Debate com base bíblica e fontes da igreja',
+      'Apresentou o Debate Mensal preparado'
+    ],
+    value: 95,
+    note: 'Participou sério no Debate Mensal (estudo prévio, argumentos e respeito)'
   },
   absent: {
     id: 'penalidade_debate',
     category: 'Penalidade Grave',
     text: 'Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo',
-    legacyText: 'Foi sorteado para o Debate e faltou ou não trouxe o tema',
+    legacyTexts: [
+      'Foi sorteado para o Debate e faltou ou não trouxe o tema'
+    ],
     value: -75
   }
 };
@@ -313,7 +320,7 @@ function selectAllEligibleTeens(selectAll) {
 }
 
 /**
- * Registra presença (+80 pts) ou falta/sem estudo (-75 pts) de um adolescente sorteado
+ * Registra participação séria (+95 pts) ou falta/sem estudo (-75 pts) de um adolescente sorteado
  * de forma mutuamente exclusiva, integrando imediatamente ao Ranking & Auditoria + Supabase.
  */
 function markDebateMemberOutcome(drawId, teenName, outcome) {
@@ -331,7 +338,7 @@ function markDebateMemberOutcome(drawId, teenName, outcome) {
   const isPenalty = outcome === 'absent';
   const confirmMsg = isPenalty
     ? `Aplicar penalidade de -75 pts para ${teenName} no Debate Mensal (${formatDateBR(draw.targetDate)}) por falta ou sem estudo?`
-    : `Registrar apresentação de ${teenName} (+80 pts) no Debate Mensal (${formatDateBR(draw.targetDate)})?`;
+    : `Registrar participação séria de ${teenName} (+95 pts) no Debate Mensal (${formatDateBR(draw.targetDate)})?`;
 
   if (!confirm(confirmMsg)) return;
 
@@ -345,9 +352,11 @@ function markDebateMemberOutcome(drawId, teenName, outcome) {
     category: currentDef.category,
     text: currentDef.text,
     value: currentDef.value,
-    note: `Debate Mensal (${formatDateBR(draw.targetDate)}): ${draw.topicTitle || draw.topicId}`,
+    note: currentDef.note
+      ? `${currentDef.note} · ${formatDateBR(draw.targetDate)}: ${draw.topicTitle || draw.topicId}`
+      : `Debate Mensal (${formatDateBR(draw.targetDate)}): ${draw.topicTitle || draw.topicId}`,
     clearIds: [oppositeDef.id],
-    clearTexts: [oppositeDef.text, oppositeDef.legacyText]
+    clearTexts: [oppositeDef.text, ...(oppositeDef.legacyTexts || [])]
   };
 
   const result = TeenDB.applyDirectAdjustment(adjustment);
@@ -371,7 +380,7 @@ function markDebateMemberOutcome(drawId, teenName, outcome) {
   showActionToast(
     isPenalty
       ? `Penalidade (-75 pts) aplicada a ${teenName} no ranking!`
-      : `Bônus (+80 pts) registrado para ${teenName} no ranking!`
+      : `Bônus (+95 pts) aplicado a ${teenName} no ranking!`
   );
 }
 
@@ -417,7 +426,7 @@ function buildDebateWhatsAppMessage(draw) {
   msg += `${(draw.defenseGroup || []).map(n => `• ${n}`).join('\n')}\n\n`;
   msg += `*GRUPO B — OBJEÇÕES CULTURAIS (${(draw.oppositionGroup || []).length}):*\n`;
   msg += `${(draw.oppositionGroup || []).map(n => `• ${n}`).join('\n')}\n\n`;
-  msg += `*Ranking 2027:* ✓ *+80 pts* (apresentou preparado) · ✕ *-75 pts* (faltou ou sem estudo)\n`;
+  msg += `*Ranking 2027:* Participação séria com estudo vale *+95 pts* · faltar ou vir sem estudo desconta *-75 pts*\n`;
 
   const sources = topic.sources || {};
   const sourceSections = [
@@ -578,7 +587,7 @@ function renderDebateAutoHeader(topic, activeDraw) {
     ${topic.guidingQuestion ? `<p class="debate-guiding-q">“${escapeHtml(topic.guidingQuestion)}”</p>` : ''}
 
     <div class="debate-rule-strip">
-      <span><strong>+80 pts</strong> apresentou</span>
+      <span><strong>+95 pts</strong> participou sério</span>
       <span class="debate-rule-sep" aria-hidden="true">·</span>
       <span><strong>-75 pts</strong> faltou/sem estudo</span>
     </div>
@@ -635,7 +644,7 @@ function renderActiveDebateCard(topic, activeDraw) {
   const renderMemberRow = (name) => {
     const status = attendance[name] || '';
     const statusBadge = status === 'present'
-      ? '<span class="member-status-pill ok">✓ +80</span>'
+      ? '<span class="member-status-pill ok">✓ +95</span>'
       : (status === 'absent'
         ? '<span class="member-status-pill penalty">✕ -75</span>'
         : '');
@@ -650,12 +659,12 @@ function renderActiveDebateCard(topic, activeDraw) {
           <button
             type="button"
             class="btn-member-ok${status === 'present' ? ' active' : ''}"
-            title="Registrar apresentação no Debate (+80 pts)"
+            title="Registrar participação séria no Debate (+95 pts)"
             data-debate-action="mark-outcome"
             data-draw-id="${escapeHtml(activeDraw.id)}"
             data-teen-name="${escapeHtml(name)}"
             data-outcome="present"
-          >✓ +80</button>
+          >✓ +95</button>
           <button
             type="button"
             class="btn-member-penalty${status === 'absent' ? ' active' : ''}"
@@ -679,9 +688,9 @@ function renderActiveDebateCard(topic, activeDraw) {
     <article class="debate-result-card" id="debateActiveResult">
       <div class="debate-score-rule-bar" role="note">
         <strong>Pontuação no Ranking:</strong>
-        <span class="rule-ok">✓ +80 pts (apresentou preparado)</span>
+        <span class="rule-ok">✓ +95 pts participou sério</span>
         <span aria-hidden="true">·</span>
-        <span class="rule-pen">✕ -75 pts (faltou ou sem estudo)</span>
+        <span class="rule-pen">✕ -75 pts faltou/sem estudo</span>
       </div>
 
       <div class="debate-groups-grid">

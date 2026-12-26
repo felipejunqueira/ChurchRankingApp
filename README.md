@@ -21,12 +21,14 @@ O **ChurchRankingApp** é um Progressive Web App (PWA) criado para o cálculo, r
 - **Placar Negativo:** suporta saldo abaixo de zero conforme deduções registradas.
 - **4 Requisitos Obrigatórios (`noValue`):** cumpre = ganha pontos; não cumpre = desconta automaticamente (`Livro do Ano`, `Estudo Diário`, `Pontualidade` e `Assinatura da Lição`).
 - **3 Penalidades Diretas (`isPenalty`):** descontos aplicados diretamente na pontuação do lançamento.
+- **Critérios Explícitos de Restrição:** todos os 26 itens do checklist exibem regras claras do que conta e do que não conta, evitando marcações indevidas.
 - **Desempate Automático:** em caso de empate na pontuação total, o ranking aplica automaticamente:
   1. `1º` mais **visitas não adventistas**;
   2. `2º` mais **direções de Escola Sabatina**.
 
 ### Debate Mensal (Último Sábado)
 Aba dedicada ao **Debate Mensal (Último Sábado)** — **100% automática**:
+- **Pontuação do Debate:** `+95 pts` para quem participa sério (com estudo prévio das fontes, argumentos sérios e respeito) e `-75 pts` se for sorteado e faltar sem justificativa ou vier sem estudo.
 - **5 Datas e Temas Fixos do 1º Semestre 2027:** seleção automática do próximo debate conforme a data atual, com **fontes verificadas clicáveis** para estudo e referência.
 - **Divisão Automática 50/50:** sorteio equilibrado de todos os adolescentes ativos em **Grupo A (Defesa Bíblica & IASD)** vs **Grupo B (Oposição Cultural)**.
 - **Roteiro de 25 min:** estrutura cronometrada para abertura, argumentação, tréplicas e fechamento.

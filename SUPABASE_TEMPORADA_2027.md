@@ -16,7 +16,7 @@
    - Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo: **-75 pts**
    - Faltou à Escola Sabatina sem justificativa: **-50 pts**
    - Chegou atrasado ou não participou da discussão da sala: **-25 pts**
-   - Bônus por apresentar o tema sorteado no Debate Mensal com base bíblica e fontes oficiais: **+80 pts**
+   - Bônus por participar sério do Debate Mensal (estudo prévio das fontes, argumentos sérios e respeito): **+95 pts**
 5. **Debates Mensais 100% Automáticos — 5 Datas e Temas Fixos (Último Sábado do Mês — 1º Semestre 2027):**
    - **27/02/2027 (Fev):** Sexualidade, Identidade e Homossexualidade
    - **27/03/2027 (Mar):** Pornografia, Dopamina e Pureza da Mente
