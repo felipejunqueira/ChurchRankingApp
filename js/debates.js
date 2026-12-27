@@ -101,8 +101,6 @@ function setupDebatesEventDelegation() {
       selectAllEligibleTeens(true);
     } else if (action === 'clear-all-teens') {
       selectAllEligibleTeens(false);
-    } else if (action === 'copy-whatsapp') {
-      copyDebateWhatsAppMessage(target.dataset.drawId || '');
     }
   });
 }
@@ -356,15 +354,6 @@ function buildDebateWhatsAppMessage(draw) {
   return msg;
 }
 
-function copyDebateWhatsAppMessage(drawId) {
-  const draw = DebateDB.getAll().find(d => d.id === drawId);
-  if (!draw) return;
-  const text = buildDebateWhatsAppMessage(draw);
-  copyTextToClipboard(text).then(ok => {
-    showActionToast(ok ? 'Sorteio copiado para o WhatsApp!' : 'Não foi possível copiar automaticamente.');
-  });
-}
-
 function renderDebateSourceItem(item) {
   if (item && typeof item === 'object' && isSafeHttpUrl(item.url)) {
     const safeUrl = escapeHtml(item.url.trim());
@@ -587,14 +576,6 @@ function renderActiveDebateCard(topic, activeDraw) {
         <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn-debate-wa">
           Enviar Sorteio no WhatsApp
         </a>
-        <button
-          type="button"
-          class="btn-debate-copy"
-          data-debate-action="copy-whatsapp"
-          data-draw-id="${escapeHtml(activeDraw.id)}"
-        >
-          Copiar
-        </button>
       </div>
 
       ${renderDebateSourcesAccordion(resolvedTopic)}
