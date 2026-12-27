@@ -11,36 +11,6 @@ const DebateUIState = {
   eligibleInitialized: false
 };
 
-const LEGACY_DEBATE_TEXTS = [
-  'Apresentou o tema sorteado no Debate Mensal (Último Sábado) com base bíblica e fontes oficiais',
-  'Apresentou o tema sorteado no Debate com base bíblica e fontes da igreja',
-  'Apresentou o Debate Mensal preparado',
-  'Debate Mensal: faltou ou veio sem estudo',
-  'Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo',
-  'Foi sorteado para o Debate e faltou ou não trouxe o tema'
-];
-
-const DEBATE_OUTCOME_DEFS = {
-  present: {
-    id: 'debate_mensal_bonus',
-    category: 'Debate',
-    text: 'Debate Mensal (Último Sábado)',
-    choice: 'yes',
-    value: 95,
-    noValue: -75,
-    note: 'Participação preparada no Debate Mensal (estudo prévio e fontes oficiais)'
-  },
-  absent: {
-    id: 'debate_mensal_bonus',
-    category: 'Debate',
-    text: 'Debate Mensal (Último Sábado)',
-    choice: 'no',
-    value: 95,
-    noValue: -75,
-    note: 'Faltou ou compareceu sem preparo no Debate Mensal (-75 pts)'
-  }
-};
-
 function isSafeHttpUrl(url) {
   return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
 }
@@ -131,12 +101,6 @@ function setupDebatesEventDelegation() {
       selectAllEligibleTeens(true);
     } else if (action === 'clear-all-teens') {
       selectAllEligibleTeens(false);
-    } else if (action === 'mark-outcome') {
-      markDebateMemberOutcome(
-        target.dataset.drawId || '',
-        target.dataset.teenName || '',
-        target.dataset.outcome || ''
-      );
     } else if (action === 'copy-whatsapp') {
       copyDebateWhatsAppMessage(target.dataset.drawId || '');
     }
@@ -320,70 +284,6 @@ function selectAllEligibleTeens(selectAll) {
     REGISTERED_TEENS.forEach(t => DebateUIState.eligibleTeens.add(t.name));
   }
   updateEligibleControlsInPlace();
-}
-
-/**
- * Registra participação preparada (+95 pts) ou falta/sem preparo (-75 pts) de um adolescente sorteado
- * de forma mutuamente exclusiva, integrando imediatamente ao Ranking & Auditoria + Supabase.
- */
-function markDebateMemberOutcome(drawId, teenName, outcome) {
-  if (!drawId || !teenName || (outcome !== 'present' && outcome !== 'absent')) return;
-
-  const all = DebateDB.getAll();
-  const draw = all.find(d => d.id === drawId);
-  if (!draw) return;
-
-  if (typeof getSeasonForDate === 'function' && getSeasonForDate(draw.targetDate) === '2026') {
-    showActionToast('Arquivo 2026 é somente leitura. Não é possível alterar pontuações de 2026.');
-    return;
-  }
-
-  const isPenalty = outcome === 'absent';
-  const confirmMsg = isPenalty
-    ? `Aplicar desconto de -75 pts para ${teenName} no Debate Mensal (${formatDateBR(draw.targetDate)}) por falta ou comparecimento sem preparo?`
-    : `Registrar participação preparada de ${teenName} (+95 pts) no Debate Mensal (${formatDateBR(draw.targetDate)})?`;
-
-  if (!confirm(confirmMsg)) return;
-
-  const currentDef = isPenalty ? DEBATE_OUTCOME_DEFS.absent : DEBATE_OUTCOME_DEFS.present;
-
-  const adjustment = {
-    name: teenName,
-    date: draw.targetDate,
-    id: currentDef.id,
-    category: currentDef.category,
-    text: currentDef.text,
-    choice: currentDef.choice,
-    value: currentDef.value,
-    noValue: currentDef.noValue,
-    note: `${currentDef.note} · ${formatDateBR(draw.targetDate)}: ${draw.topicTitle || draw.topicId}`,
-    clearIds: ['penalidade_debate'],
-    clearTexts: LEGACY_DEBATE_TEXTS
-  };
-
-  const result = TeenDB.applyDirectAdjustment(adjustment);
-  if (result && result.blocked) {
-    showActionToast('Arquivo 2026 é somente leitura. Pontuação não alterada.');
-    return;
-  }
-
-  const updatedDraw = {
-    ...draw,
-    attendance: {
-      ...(draw.attendance || {}),
-      [teenName]: outcome
-    }
-  };
-  DebateDB.save(updatedDraw);
-
-  if (typeof renderRanking === 'function') renderRanking();
-  renderDebatesTab();
-
-  showActionToast(
-    isPenalty
-      ? `Penalidade (-75 pts) aplicada a ${teenName} no ranking!`
-      : `Bônus (+95 pts) aplicado a ${teenName} no ranking!`
-  );
 }
 
 function formatWhatsAppSourceLines(items) {
@@ -636,44 +536,14 @@ function renderActiveDebateCard(topic, activeDraw) {
     sources: { bible: [], egw: [], church: [], science: [], videos: [] }
   };
 
-  const attendance = activeDraw.attendance || {};
-  const renderMemberRow = (name) => {
-    const status = attendance[name] || '';
-    const statusBadge = status === 'present'
-      ? '<span class="member-status-pill ok">✓ +95</span>'
-      : (status === 'absent'
-        ? '<span class="member-status-pill penalty">✕ -75</span>'
-        : '');
-    return `
-      <li class="debate-member-item">
-        <div class="debate-member-info">
-          <span class="debate-member-avatar">${escapeHtml(getTeenInitials(name))}</span>
-          <span class="debate-member-name">${escapeHtml(name)}</span>
-          ${statusBadge}
-        </div>
-        <div class="debate-member-actions">
-          <button
-            type="button"
-            class="btn-member-ok${status === 'present' ? ' active' : ''}"
-            title="Registrar participação preparada no Debate (+95 pts)"
-            data-debate-action="mark-outcome"
-            data-draw-id="${escapeHtml(activeDraw.id)}"
-            data-teen-name="${escapeHtml(name)}"
-            data-outcome="present"
-          >✓ +95</button>
-          <button
-            type="button"
-            class="btn-member-penalty${status === 'absent' ? ' active' : ''}"
-            title="Registrar falta ou comparecimento sem preparo no Debate (-75 pts)"
-            data-debate-action="mark-outcome"
-            data-draw-id="${escapeHtml(activeDraw.id)}"
-            data-teen-name="${escapeHtml(name)}"
-            data-outcome="absent"
-          >✕ -75</button>
-        </div>
-      </li>
-    `;
-  };
+  const renderMemberRow = (name) => `
+    <li class="debate-member-item">
+      <div class="debate-member-info">
+        <span class="debate-member-avatar">${escapeHtml(getTeenInitials(name))}</span>
+        <span class="debate-member-name">${escapeHtml(name)}</span>
+      </div>
+    </li>
+  `;
 
   const waText = buildDebateWhatsAppMessage(activeDraw);
   const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`;
@@ -683,10 +553,10 @@ function renderActiveDebateCard(topic, activeDraw) {
   container.innerHTML = `
     <article class="debate-result-card" id="debateActiveResult">
       <div class="debate-score-rule-bar" role="note">
-        <strong>Pontuação no Ranking:</strong>
-        <span class="rule-ok">✓ +95 pts participação preparada</span>
+        <strong>Pontuação (lançada na aba Lançar Pontos após feedback):</strong>
+        <span class="rule-ok">+95 pts participação preparada</span>
         <span aria-hidden="true">·</span>
-        <span class="rule-pen">✕ -75 pts faltou ou sem preparo</span>
+        <span class="rule-pen">-75 pts faltou ou sem preparo</span>
       </div>
 
       <div class="debate-groups-grid">
