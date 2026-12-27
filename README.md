@@ -47,3 +47,11 @@ Para migração, estrutura de tabelas e sincronização da Temporada 2027, consu
 - Guia completo de configuração: [`SUPABASE_TEMPORADA_2027.md`](SUPABASE_TEMPORADA_2027.md)
 - Script SQL de migração/schema: [`sql/supabase_temporada_2027.sql`](sql/supabase_temporada_2027.sql)
 - Script auxiliar de sincronização: [`scripts/sync_supabase.js`](scripts/sync_supabase.js)
+
+---
+
+## Direitos Autorais e Licença
+
+**Copyright © 2026–2027 Felipe Junqueira Leite. Todos os direitos reservados (All Rights Reserved).**
+
+A cópia, reprodução, modificação, redistribuição ou uso por terceiros sem autorização prévia por escrito do autor é estritamente proibida. Consulte o arquivo [`LICENSE`](LICENSE).
