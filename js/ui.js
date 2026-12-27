@@ -441,116 +441,17 @@ function setupTeenSelector() {
     select.appendChild(opt);
   });
 
-  const visitorChip = document.createElement('button');
-  visitorChip.type = 'button';
-  visitorChip.className = 'teen-chip teen-chip-visitor';
-  visitorChip.id = 'teen-chip-visitor';
-  visitorChip.setAttribute('aria-pressed', 'false');
-  visitorChip.addEventListener('click', () => promptCustomVisitor());
-  visitorChip.innerHTML = `
-    <div class="teen-avatar">+</div>
-    <div class="teen-name-text">Visitante</div>
-    <span class="teen-chip-check" aria-hidden="true">✓</span>
-  `;
-  grid.appendChild(visitorChip);
-
-  const visitorOpt = document.createElement('option');
-  visitorOpt.value = '__custom__';
-  visitorOpt.textContent = '+ Adicionar Visitante';
-  select.appendChild(visitorOpt);
-
-  const visitorInput = document.getElementById('visitorNameInput');
-  if (visitorInput && !visitorInput.dataset.bound) {
-    visitorInput.dataset.bound = 'true';
-    visitorInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        confirmVisitorInline();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        cancelVisitorInline();
-      }
-    });
-  }
-
   if (initialChoice) {
-    const isRegistered = REGISTERED_TEENS.some(t => normalizeText(t.name) === normalizeText(initialChoice));
-    if (!isRegistered) {
-      ensureVisitorOption(initialChoice);
+    const matched = REGISTERED_TEENS.find(t => normalizeText(t.name) === normalizeText(initialChoice));
+    if (matched) {
+      selectTeen(matched.name);
+      return;
     }
-    selectTeen(initialChoice, !isRegistered);
-  } else {
-    updateStickyTeenBadge();
-    updateTodaySubmissionBanner();
   }
+  updateStickyTeenBadge();
 }
 
-function ensureVisitorOption(cleanName) {
-  const select = document.getElementById('teenSelect');
-  if (!select || !cleanName) return;
-  const optionsArr = Array.from(select.options || []);
-  const exists = optionsArr.some(o => normalizeText(o.value) === normalizeText(cleanName));
-  if (!exists) {
-    const newOpt = document.createElement('option');
-    newOpt.value = cleanName;
-    newOpt.textContent = `${cleanName} (Visitante)`;
-    const customOpt = select.querySelector('option[value="__custom__"]');
-    if (customOpt) select.insertBefore(newOpt, customOpt);
-    else select.appendChild(newOpt);
-  }
-}
-
-function promptCustomVisitor() {
-  const wrap = document.getElementById('visitorInputWrap');
-  const input = document.getElementById('visitorNameInput');
-  if (wrap && input) {
-    wrap.hidden = false;
-    input.value = '';
-    input.focus();
-    return;
-  }
-
-  const custom = prompt('Digite o nome do visitante ou novo adolescente:');
-  if (custom && custom.trim()) {
-    const clean = custom.trim().replace(/["<>]/g, '').slice(0, 30);
-    if (!clean) return;
-    ensureVisitorOption(clean);
-    selectTeen(clean, true);
-  }
-}
-
-function confirmVisitorInline() {
-  const wrap = document.getElementById('visitorInputWrap');
-  const input = document.getElementById('visitorNameInput');
-  if (!input) return;
-
-  const clean = (input.value || '').trim().replace(/["<>]/g, '').slice(0, 30);
-  if (!clean) {
-    input.focus();
-    showActionToast('Digite o nome do visitante para continuar.');
-    return;
-  }
-
-  const existing = REGISTERED_TEENS.find(t => normalizeText(t.name) === normalizeText(clean));
-  if (existing) {
-    if (wrap) wrap.hidden = true;
-    selectTeen(existing.name, false);
-    return;
-  }
-
-  ensureVisitorOption(clean);
-  if (wrap) wrap.hidden = true;
-  selectTeen(clean, true);
-}
-
-function cancelVisitorInline() {
-  const wrap = document.getElementById('visitorInputWrap');
-  if (wrap) wrap.hidden = true;
-  const select = document.getElementById('teenSelect');
-  if (select) select.value = AppState.selectedTeenName || '';
-}
-
-function selectTeen(name, isVisitor = false) {
+function selectTeen(name) {
   if (AppState.selectedTeenName && normalizeText(AppState.selectedTeenName) !== normalizeText(name) && AppState.hasAnyAnswer()) {
     AppState.reset();
     buildQuestionsUI();
@@ -560,30 +461,13 @@ function selectTeen(name, isVisitor = false) {
 
   AppState.selectedTeenName = name;
 
-  const visitorWrap = document.getElementById('visitorInputWrap');
-  if (visitorWrap) visitorWrap.hidden = true;
-
   document.querySelectorAll('.teen-chip').forEach(chip => {
     chip.classList.remove('selected');
     chip.setAttribute('aria-pressed', 'false');
   });
 
   const safeId = `teen-chip-${name.replace(/\s+/g, '_')}`;
-  let activeChip = document.getElementById(safeId);
-
-  if (!activeChip && isVisitor) {
-    activeChip = document.getElementById('teen-chip-visitor');
-    if (activeChip) {
-      const nameText = activeChip.querySelector('.teen-name-text');
-      if (nameText) nameText.textContent = name;
-    }
-  } else if (activeChip) {
-    const visitorChip = document.getElementById('teen-chip-visitor');
-    if (visitorChip) {
-      const nameText = visitorChip.querySelector('.teen-name-text');
-      if (nameText) nameText.textContent = 'Visitante';
-    }
-  }
+  const activeChip = document.getElementById(safeId);
 
   if (activeChip) {
     activeChip.classList.add('selected');
@@ -599,11 +483,10 @@ function selectTeen(name, isVisitor = false) {
 
   const preview = document.getElementById('selectedNamePreview');
   if (preview) {
-    preview.textContent = name ? (isVisitor ? `${name} (Visitante)` : name) : 'Nenhum nome selecionado';
+    preview.textContent = name || 'Nenhum nome selecionado';
   }
 
   updateStickyTeenBadge();
-  updateTodaySubmissionBanner();
 }
 
 function updateStickyTeenBadge() {
@@ -706,12 +589,8 @@ function viewSelectedTeenTodayInAudit() {
 
 function onSelectChange(val) {
   if (!val) return;
-  if (val === '__custom__') {
-    promptCustomVisitor();
-    return;
-  }
-  const isRegistered = REGISTERED_TEENS.some(t => normalizeText(t.name) === normalizeText(val));
-  selectTeen(val, !isRegistered);
+  const matched = REGISTERED_TEENS.find(t => normalizeText(t.name) === normalizeText(val));
+  if (matched) selectTeen(matched.name);
 }
 
 const DEFAULT_QUESTION_SECTIONS = [

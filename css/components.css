@@ -83,16 +83,6 @@
   transform: translateY(-1px);
 }
 
-.teen-chip-visitor {
-  border-style: dashed;
-  background: var(--bg-subtle);
-}
-
-.teen-chip-visitor:hover {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-}
-
 .teen-chip.selected {
   background: var(--primary-gradient);
   border-color: var(--primary-dark);
@@ -147,65 +137,6 @@
 
 .teen-chip.selected .teen-chip-check {
   display: inline-block;
-}
-
-/* Entrada inline de visitante */
-.visitor-inline-box {
-  background: var(--bg-subtle);
-  border: 1.5px solid var(--primary-border);
-  border-radius: var(--radius-md);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.visitor-inline-label {
-  display: block;
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--primary-dark);
-  margin-bottom: 8px;
-}
-
-.visitor-inline-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.visitor-inline-input {
-  flex: 1 1 160px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1.5px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-1);
-  background: var(--bg-card);
-}
-
-.btn-visitor-save,
-.btn-visitor-cancel {
-  min-height: 44px;
-  padding: 8px 14px;
-  border-radius: var(--radius-sm);
-  font-family: 'Outfit', sans-serif;
-  font-size: 0.88rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.btn-visitor-save {
-  background: var(--primary-gradient);
-  color: #ffffff;
-  border: 1px solid var(--primary-dark);
-}
-
-.btn-visitor-cancel {
-  background: var(--bg-card);
-  color: var(--text-2);
-  border: 1.5px solid var(--border-control);
 }
 
 /* Rodapé do Seletor */
@@ -914,8 +845,7 @@
     padding: 16px;
   }
 
-  .styled-select,
-  .visitor-inline-input {
+  .styled-select {
     font-size: 1rem;
   }
 
