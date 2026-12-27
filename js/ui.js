@@ -1095,17 +1095,6 @@ function renderRanking() {
   const allRecords = getSortedAllRecords(season);
   const podium = document.getElementById('podiumArea');
   const list = document.getElementById('leaderboardList');
-  const tabCountPill = document.getElementById('tabAuditCountPill');
-
-  if (tabCountPill) {
-    const detailedCount = allRecords.filter(sub => !isHistoricRecord(sub)).length;
-    if (detailedCount > 0) {
-      tabCountPill.textContent = String(detailedCount);
-      tabCountPill.hidden = false;
-    } else {
-      tabCountPill.hidden = true;
-    }
-  }
 
   if (!leaderboard.length) {
     if (podium) podium.innerHTML = '';

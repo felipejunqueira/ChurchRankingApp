@@ -428,28 +428,25 @@ function renderDebateSourcesAccordion(topic) {
   `;
 }
 
-function renderDebateSchedulePills(draws) {
+function renderDebateSchedulePills() {
   const container = document.getElementById('debateSchedulePills');
   if (!container || !Array.isArray(DEBATE_TOPICS)) return;
 
   container.classList.add('debate-schedule-pills');
-  const drawnDates = new Set((draws || []).map(d => d && d.targetDate).filter(Boolean));
 
   container.innerHTML = DEBATE_TOPICS.map(topic => {
     const isActive = topic.date === DebateUIState.selectedDate;
-    const isDrawn = drawnDates.has(topic.date);
     const shortDate = formatShortDateBR(topic.date);
     return `
       <button
         type="button"
-        class="debate-schedule-pill${isActive ? ' active' : ''}${isDrawn ? ' is-drawn' : ''}"
+        class="debate-schedule-pill${isActive ? ' active' : ''}"
         aria-pressed="${isActive ? 'true' : 'false'}"
         title="${escapeHtml(`${topic.monthLabel || shortDate} — ${topic.title}`)}"
         data-debate-action="select-date"
         data-debate-date="${escapeHtml(topic.date)}"
       >
         <span class="debate-pill-date">${escapeHtml(shortDate)}</span>
-        ${isDrawn ? '<span class="debate-pill-dot" aria-label="Sorteado"></span>' : ''}
       </button>
     `;
   }).join('');

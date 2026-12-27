@@ -57,19 +57,6 @@
   white-space: nowrap;
 }
 
-.debate-pill-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success, #15803d);
-  flex-shrink: 0;
-}
-
-.debate-schedule-pill.active .debate-pill-dot {
-  background: #86efac;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
-}
-
 /* ══════════ 2. CARD PRINCIPAL DO DEBATE SELECIONADO ══════════ */
 .debate-hero-card {
   background: var(--bg-card, #ffffff);

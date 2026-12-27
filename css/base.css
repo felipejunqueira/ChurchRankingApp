@@ -237,22 +237,6 @@ header p,
   box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
 }
 
-.tab-count-pill {
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-dark);
-  line-height: 1.4;
-  flex-shrink: 0;
-}
-
-.tab-btn[aria-selected="true"] .tab-count-pill {
-  background: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
-}
-
 /* Indicador estrutural acessível */
 .tab-btn[aria-selected="true"]::after {
   content: "";
@@ -394,11 +378,6 @@ header p,
   .nav-tabs.nav-tabs-three .tab-btn {
     font-size: 0.76rem;
     padding: 8px 4px;
-  }
-
-  .tab-count-pill {
-    font-size: 0.68rem;
-    padding: 1px 5px;
   }
 }
 
