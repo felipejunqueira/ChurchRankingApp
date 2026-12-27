@@ -1055,24 +1055,23 @@ function buildGoalProgressHtml(totalPoints) {
   let statusText = '';
   let statusClass = '';
   if (pts >= specialMin) {
-    statusText = 'Meta 10k atingida!';
+    statusText = 'Mínimo p/ prêmio e eventos atingido!';
     statusClass = ' is-special';
   } else if (pts >= prizeMin) {
-    statusText = `Meta 5k atingida · Faltam ${(specialMin - pts).toLocaleString('pt-BR')} p/ 10k`;
+    statusText = `Mínimo p/ prêmio atingido · faltam ${(specialMin - pts).toLocaleString('pt-BR')} p/ eventos`;
     statusClass = ' is-prize';
   } else {
-    statusText = `Faltam ${(prizeMin - pts).toLocaleString('pt-BR')} pts p/ 5k (Prêmio)`;
+    statusText = `Faltam ${(prizeMin - pts).toLocaleString('pt-BR')} pts p/ mínimo do prêmio (${prizeMin.toLocaleString('pt-BR')})`;
   }
 
   return `
     <div class="goal-progress-wrap">
       <div class="goal-track" aria-hidden="true">
         <div class="goal-fill${statusClass}" style="width: ${pct}%"></div>
-        <div class="goal-milestone-marker" style="left: ${milestonePct}%" title="Meta Top 3: ${prizeMin.toLocaleString('pt-BR')} pts"></div>
+        <div class="goal-milestone-marker" style="left: ${milestonePct}%" title="Mínimo Top 3: ${prizeMin.toLocaleString('pt-BR')} pts"></div>
       </div>
       <div class="goal-meta-row">
         <span class="goal-status-badge${statusClass}">${escapeHtml(statusText)}</span>
-        <span class="goal-scale-label">5k / 10k pts</span>
       </div>
     </div>
   `;
@@ -1177,14 +1176,9 @@ function renderRanking() {
       else if (pos === 3) { rankClass = 'top-3'; medal = '🥉'; }
 
       const latestRec = latestByTeen.get(normalizeText(user.name));
-      let latestBadgeHtml = '';
-      if (latestRec) {
-        const latestPos = getYesItems(latestRec).filter(a => Number(a.value || 0) >= 0).length;
-        const latestTag = isHistoricRecord(latestRec)
-          ? `Último: ${formatDateBR(latestRec.date)} (${formatSignedPoints(latestRec.total)})`
-          : `Último: ${formatDateBR(latestRec.date)} (${formatSignedPoints(latestRec.total)} · ${latestPos} ${latestPos === 1 ? 'item' : 'itens'})`;
-        latestBadgeHtml = `<span class="leader-latest-pill">${escapeHtml(latestTag)}</span>`;
-      }
+      const latestBadgeHtml = latestRec
+        ? `<span class="leader-latest-pill">Último: ${escapeHtml(formatDateBR(latestRec.date))}</span>`
+        : '';
 
       const visits = Number(user.nonAdventistVisits || 0);
       const directions = Number(user.esDirections || 0);
@@ -1212,7 +1206,6 @@ function renderRanking() {
         </div>
         <div class="leader-right">
           <span class="leader-score${getSignClass(pts)}">${formatSignedPoints(pts)} pts</span>
-          <span class="leader-audit-hint">Respostas</span>
         </div>
       `;
       list.appendChild(row);
