@@ -31,52 +31,7 @@
   gap: 6px;
 }
 
-/* Seletor de Data do Lançamento & Temporada */
-.score-date-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
-  margin-bottom: 14px;
-}
-
-.score-date-label {
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: var(--text-2);
-}
-
-.score-date-controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.score-date-input,
-#scoreDateInput {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1.5px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.score-date-input:focus,
-#scoreDateInput:focus {
-  border-color: var(--border-focus);
-}
-
+/* Selo automático da Temporada & Data */
 .score-season-badge,
 #scoreSeasonBadge {
   display: inline-flex;
@@ -1115,26 +1070,9 @@
     padding: 16px;
   }
 
-  .score-date-row {
-    padding: 10px 12px;
-  }
-
-  .score-date-controls {
-    width: 100%;
-    justify-content: space-between;
-  }
-
   .styled-select,
-  .visitor-inline-input,
-  .score-date-input,
-  #scoreDateInput {
+  .visitor-inline-input {
     font-size: 1rem;
-  }
-
-  .score-date-input,
-  #scoreDateInput {
-    flex: 1 1 150px;
-    min-width: 0;
   }
 
   .teen-grid {
@@ -1187,7 +1125,6 @@
 @media (forced-colors: active) {
   .student-card,
   .question-card,
-  .score-date-row,
   .sticky-bar {
     border: 1px solid CanvasText;
   }

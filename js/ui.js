@@ -363,8 +363,7 @@ function fallbackCopyText(text) {
  */
 
 function getSelectedLaunchDateISO() {
-  const input = document.getElementById('scoreDateInput');
-  const raw = (input && input.value) ? input.value : AppState.launchDate;
+  const raw = AppState.launchDate || getInitialLaunchDate();
   if (!raw || raw < MIN_LAUNCH_DATE_2027) {
     return getInitialLaunchDate();
   }
@@ -389,41 +388,13 @@ function updateScoreSeasonBadge(dateISO) {
   const seasonId = typeof getSeasonForDate === 'function'
     ? getSeasonForDate(dateISO)
     : (dateISO >= '2027-07-24' ? '2027-2' : '2027-1');
-  badge.textContent = getSeasonShortLabel(seasonId);
+  badge.textContent = `${getSeasonShortLabel(seasonId)} · ${formatDateBR(dateISO)}`;
   badge.dataset.season = seasonId;
 }
 
 function initScoreDateControl() {
-  const input = document.getElementById('scoreDateInput');
-  const defaultDate = getInitialLaunchDate();
-  AppState.launchDate = defaultDate;
-
-  if (input) {
-    input.min = MIN_LAUNCH_DATE_2027;
-    if (!input.value || input.value < MIN_LAUNCH_DATE_2027) {
-      input.value = defaultDate;
-    } else {
-      AppState.launchDate = input.value;
-    }
-  }
-
+  AppState.launchDate = getInitialLaunchDate();
   updateScoreSeasonBadge(AppState.launchDate);
-  updateTodaySubmissionBanner();
-}
-
-function onScoreDateChange(val) {
-  const input = document.getElementById('scoreDateInput');
-  let nextDate = String(val || '').trim();
-
-  if (!nextDate || nextDate < MIN_LAUNCH_DATE_2027) {
-    nextDate = MIN_LAUNCH_DATE_2027;
-    if (input) input.value = nextDate;
-    showActionToast('Lançamentos permitidos apenas a partir de 06/02/2027 (Arquivo 2026 é somente leitura).');
-  }
-
-  AppState.launchDate = nextDate;
-  if (input && input.value !== nextDate) input.value = nextDate;
-  updateScoreSeasonBadge(nextDate);
   updateTodaySubmissionBanner();
 }
 
