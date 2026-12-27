@@ -579,12 +579,14 @@ const TeenDB = {
    * no registro da data alvo do adolescente, preservando outras marcações da data
    * e sem sobrescrever o usuário selecionado (USER_KEY).
    */
-  applyDirectAdjustment({ name, date, id = '', category, text, value, note = '', clearIds = [], clearTexts = [] }) {
+  applyDirectAdjustment({ name, date, id = '', category, text, value, noValue = 0, choice = 'yes', note = '', clearIds = [], clearTexts = [] }) {
     const cleanName = String(name || '').trim();
     const targetDate = String(
       date || (typeof getActiveLaunchDateISO === 'function' ? getActiveLaunchDateISO() : (typeof getLocalDateISO === 'function' ? getLocalDateISO() : ''))
     ).trim();
+    const resolvedChoice = choice === 'no' ? 'no' : 'yes';
     const numericValue = Number(value || 0);
+    const numericNoValue = Number(noValue || 0);
     if (!cleanName || !targetDate || !text) return null;
 
     if (isSeasonReadOnly(getSeasonForDate(targetDate))) {
@@ -655,11 +657,11 @@ const TeenDB = {
     nextAnswers.push({
       ...(targetId ? { id: targetId } : {}),
       index: nextAnswers.length,
-      category: category || (numericValue < 0 ? 'Penalidade Grave' : 'Debate'),
+      category: category || ((resolvedChoice === 'no' ? numericNoValue : numericValue) < 0 ? 'Penalidade Grave' : 'Debate'),
       text,
       value: numericValue,
-      noValue: 0,
-      choice: 'yes',
+      noValue: numericNoValue,
+      choice: resolvedChoice,
       ...(note ? { note } : {})
     });
 

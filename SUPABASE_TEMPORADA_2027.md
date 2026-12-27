@@ -10,13 +10,12 @@
 3. **4 Itens Obrigatórios com Pontuação Sim/Não (`noValue`):**
    - Resumo Manuscrito do Livro do Ano (*O Grande Conflito*) + Explicação Oral: **+100 pts** se entregue · **-15 pts** se não entregar
    - Estudo Diário da Lição e da Bíblia: **+50 pts** se cumpriu · **-15 pts** se não estudou diariamente
-   - Pontualidade (até as 08:59h): **+55 pts** se pontual · **-10 pts** se atrasar
+   - Pontualidade (até as 08:59h): **+55 pts** se pontual · **-10 pts** se atrasar (entre 09h00 e 09h10 não aplica a penalidade de -25 pts; após 09h10 aplica -25 pts)
    - Assinatura ativa da Lição Teen: **+5 pts** se tiver · **-5 pts** se não tiver
-4. **3 Penalidades Diretas + Bônus do Debate Mensal:**
-   - Foi sorteado para o Debate Mensal (Último Sábado) e faltou ou veio sem estudo: **-75 pts**
+4. **Debate Mensal (Box Único) + 2 Penalidades Diretas (25 itens no checklist):**
+   - Debate Mensal (Último Sábado — box único): **+95 pts** se marcar Sim (participação preparada com estudo prévio das fontes oficiais, argumentação bíblica e postura respeitosa) · **-75 pts** se marcar Não no último sábado · **0 pts** se deixado em branco nos sábados sem debate
    - Faltou à Escola Sabatina sem justificativa: **-50 pts**
-   - Chegou atrasado ou não participou da discussão da sala: **-25 pts**
-   - Bônus por participar sério do Debate Mensal (estudo prévio das fontes, argumentos sérios e respeito): **+95 pts**
+   - Atraso após 09h10 (acima de 10 min) ou não participação na aula: **-25 pts** (quem chega entre 09h00 e 09h10 tem tolerância neutra — não ganha nem perde nesta penalidade)
 5. **Debates Mensais 100% Automáticos — 5 Datas e Temas Fixos (Último Sábado do Mês — 1º Semestre 2027):**
    - **27/02/2027 (Fev):** Sexualidade, Identidade e Homossexualidade
    - **27/03/2027 (Mar):** Pornografia, Dopamina e Pureza da Mente

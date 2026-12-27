@@ -82,7 +82,7 @@ const AppState = {
   },
   getPendingMandatoryCount() {
     return questions.reduce((acc, q, idx) => {
-      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] === null) {
+      if (q && Number(q.noValue || 0) < 0 && !q.optionalBlank && this.answers[idx] === null) {
         return acc + 1;
       }
       return acc;
@@ -90,7 +90,7 @@ const AppState = {
   },
   getPendingMandatoryPenalty() {
     return questions.reduce((acc, q, idx) => {
-      if (q && Number(q.noValue || 0) < 0 && this.answers[idx] === null) {
+      if (q && Number(q.noValue || 0) < 0 && !q.optionalBlank && this.answers[idx] === null) {
         return acc + Number(q.noValue || 0);
       }
       return acc;
@@ -422,6 +422,7 @@ function onScoreDateChange(val) {
   }
 
   AppState.launchDate = nextDate;
+  if (input && input.value !== nextDate) input.value = nextDate;
   updateScoreSeasonBadge(nextDate);
   updateTodaySubmissionBanner();
 }
@@ -717,6 +718,17 @@ function loadTodaySubmissionIntoForm() {
       a && !(a.text || a.item) && typeof a.index === 'number' && a.index === idx
     );
 
+    if (q.id === 'debate_mensal_bonus') {
+      const legacyPenalty = answers.find(a =>
+        a && (a.id === 'penalidade_debate' || normalizeText(a.text || a.item) === normalizeText('Debate Mensal: faltou ou veio sem estudo'))
+        && (a.choice === 'yes' || a.escolha === 'SIM')
+      );
+      if (legacyPenalty && (!match || !(match.choice === 'yes' || match.escolha === 'SIM'))) {
+        AppState.setAnswer(idx, 'no');
+        return;
+      }
+    }
+
     if (!match) {
       AppState.setAnswer(idx, null);
       return;
@@ -732,6 +744,8 @@ function loadTodaySubmissionIntoForm() {
         usedExclusiveGroups.add(q.exclusiveGroup);
       }
       AppState.setAnswer(idx, 'yes');
+    } else if (q.optionalBlank && Number(match.noValue ?? match.pontos ?? 0) === 0) {
+      AppState.setAnswer(idx, null);
     } else {
       AppState.setAnswer(idx, 'no');
     }
@@ -800,7 +814,7 @@ function getQuestionSections() {
 function getQuestionSectionId(q) {
   if (q && q.section) return q.section;
   if (q && (q.isPenalty || Number(q.value || 0) < 0)) return 'penalidades';
-  if (q && Number(q.noValue || 0) < 0) return 'obrigatorios';
+  if (q && Number(q.noValue || 0) < 0 && !q.optionalBlank) return 'obrigatorios';
   if (q && (q.group === 'Liderança' || q.group === 'Missão')) return 'lideranca';
   return 'rotina';
 }
@@ -876,7 +890,9 @@ function buildQuestionsUI() {
     items.forEach(({ q, i }) => {
       const currentChoice = AppState.getAnswer(i);
       const isPenalty = Boolean(q.isPenalty || Number(q.value || 0) < 0);
-      const isMandatory = Number(q.noValue || 0) < 0;
+      const hasNegativeNo = Number(q.noValue || 0) < 0;
+      const isOptionalBlank = Boolean(q.optionalBlank);
+      const isMandatory = hasNegativeNo && !isOptionalBlank;
       const badgeSignClass = getSignClass(q.value);
 
       const card = document.createElement('div');
@@ -890,14 +906,16 @@ function buildQuestionsUI() {
 
       const mandatoryPillHtml = isMandatory
         ? `<span class="q-mandatory-pill">Obrigatório (${formatSignedPoints(q.noValue)} se não)</span>`
-        : '';
+        : (hasNegativeNo && isOptionalBlank
+          ? `<span class="q-mandatory-pill">Último Sábado (${formatSignedPoints(q.value)} / ${formatSignedPoints(q.noValue)})</span>`
+          : '');
 
       const yesBtnLabel = isPenalty
         ? `Aplicar (${formatSignedPoints(q.value)})`
         : `Sim (${formatSignedPoints(q.value)})`;
       const noBtnLabel = isPenalty
         ? 'Não (0)'
-        : (isMandatory ? `Não (${formatSignedPoints(q.noValue)})` : 'Não');
+        : (hasNegativeNo ? `Não (${formatSignedPoints(q.noValue)})` : 'Não');
 
       card.innerHTML = `
         <div class="q-top-row">
@@ -962,10 +980,13 @@ function filterCategory(sectionId, btn) {
 }
 
 function answer(index, choice) {
-  AppState.setAnswer(index, choice);
-
   const currentQ = questions[index];
-  if (choice === 'yes' && currentQ && currentQ.exclusiveGroup) {
+  const nextChoice = (currentQ && currentQ.optionalBlank && AppState.getAnswer(index) === choice)
+    ? null
+    : choice;
+  AppState.setAnswer(index, nextChoice);
+
+  if (nextChoice === 'yes' && currentQ && currentQ.exclusiveGroup) {
     questions.forEach((otherQ, otherIdx) => {
       if (otherIdx !== index && otherQ.exclusiveGroup === currentQ.exclusiveGroup && AppState.getAnswer(otherIdx) === 'yes') {
         AppState.setAnswer(otherIdx, null);
@@ -994,17 +1015,17 @@ function answer(index, choice) {
   const noBtn = document.getElementById(`no-${index}`);
 
   if (yesBtn) {
-    yesBtn.classList.toggle('selected', choice === 'yes');
-    yesBtn.setAttribute('aria-pressed', String(choice === 'yes'));
+    yesBtn.classList.toggle('selected', nextChoice === 'yes');
+    yesBtn.setAttribute('aria-pressed', String(nextChoice === 'yes'));
   }
   if (noBtn) {
-    noBtn.classList.toggle('selected', choice === 'no');
-    noBtn.setAttribute('aria-pressed', String(choice === 'no'));
+    noBtn.classList.toggle('selected', nextChoice === 'no');
+    noBtn.setAttribute('aria-pressed', String(nextChoice === 'no'));
   }
 
   if (card) {
-    card.classList.toggle('answered-yes', choice === 'yes');
-    card.classList.toggle('answered-no', choice === 'no');
+    card.classList.toggle('answered-yes', nextChoice === 'yes');
+    card.classList.toggle('answered-no', nextChoice === 'no');
   }
 
   updateCategoryPillsCounts();

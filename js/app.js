@@ -75,21 +75,23 @@ async function submitScore() {
 
   const detailedAnswers = questions.map((q, i) => {
     const rawChoice = AppState.getAnswer(i);
-    const noVal = Number(q.noValue || 0);
-    if (rawChoice === null && noVal < 0) {
+    const configuredNoVal = Number(q.noValue || 0);
+    const isOptionalBlankUnanswered = Boolean(q.optionalBlank) && rawChoice === null;
+    const effectiveNoVal = isOptionalBlankUnanswered ? 0 : configuredNoVal;
+    if (!q.optionalBlank && rawChoice === null && configuredNoVal < 0) {
       unansweredMandatoryCount++;
-      unansweredMandatoryPenalty += noVal;
+      unansweredMandatoryPenalty += configuredNoVal;
     }
     const choice = rawChoice || 'no';
     if (choice === 'yes') total += q.value;
-    else if (noVal !== 0) total += noVal;
+    else if (effectiveNoVal !== 0) total += effectiveNoVal;
     return {
       id: q.id || '',
       index: i,
       category: q.category,
       text: q.text,
       value: q.value,
-      noValue: noVal,
+      noValue: effectiveNoVal,
       choice
     };
   });
