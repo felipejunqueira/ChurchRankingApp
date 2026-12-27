@@ -329,67 +329,6 @@
   color: var(--text-3);
 }
 
-/* Filtros de Categorias */
-.filter-pills {
-  display: flex;
-  overflow-x: auto;
-  gap: 8px;
-  padding: 5px 5px 10px;
-  margin-bottom: 8px;
-  scrollbar-width: none;
-}
-
-.filter-pills::-webkit-scrollbar {
-  display: none;
-}
-
-.pill-btn {
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 8px 15px;
-  background: var(--bg-card);
-  border: 1.5px solid var(--border-control);
-  border-radius: var(--radius-pill);
-  color: var(--text-2);
-  font-size: 0.83rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
-  box-shadow: var(--shadow-sm);
-}
-
-.pill-btn:hover {
-  background: var(--primary-soft);
-  border-color: var(--primary);
-  color: var(--primary-dark);
-}
-
-.pill-btn.active {
-  background: var(--primary-gradient);
-  border-color: var(--primary-dark);
-  color: #ffffff;
-  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
-}
-
-.pill-btn.pill-penalty {
-  background: var(--danger-soft);
-  border-color: var(--danger-border);
-  color: var(--danger);
-}
-
-.pill-btn.pill-penalty:hover {
-  background: #fecaca;
-  border-color: var(--danger);
-  color: #991b1b;
-}
-
-.pill-btn.pill-penalty.active {
-  background: var(--danger);
-  border-color: #991b1b;
-  color: #ffffff;
-  box-shadow: 0 3px 10px rgba(185, 28, 28, 0.25);
-}
-
 .questions-helper-note {
   font-size: 0.8rem;
   color: var(--text-2);
@@ -1035,7 +974,6 @@
   }
 
   .teen-chip.selected,
-  .pill-btn.active,
   .btn-yes.selected,
   .btn-no.selected,
   .btn-submit {

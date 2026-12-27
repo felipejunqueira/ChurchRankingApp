@@ -748,36 +748,6 @@ function getQuestionSectionId(q) {
   return 'rotina';
 }
 
-function updateCategoryPillsCounts() {
-  const pills = document.querySelectorAll('#filterPills .pill-btn');
-  if (!pills.length) return;
-
-  const labelMap = {
-    all: 'Todos',
-    obrigatorios: 'Obrigatórios',
-    lideranca: 'Liderança & Missão',
-    rotina: 'Rotina',
-    penalidades: 'Penalidades'
-  };
-
-  pills.forEach(btn => {
-    const secId = btn.dataset.section || btn.dataset.category || 'all';
-    const matchingIndices = [];
-    questions.forEach((q, idx) => {
-      if (secId === 'all' || getQuestionSectionId(q) === secId) matchingIndices.push(idx);
-    });
-    const yesInSec = matchingIndices.filter(idx => AppState.getAnswer(idx) === 'yes').length;
-    const baseLabel = labelMap[secId] || secId;
-
-    if (yesInSec > 0) {
-      const symbol = secId === 'penalidades' ? '⚠' : '✓';
-      btn.textContent = `${baseLabel} (${matchingIndices.length} · ${symbol}${yesInSec})`;
-    } else {
-      btn.textContent = `${baseLabel} (${matchingIndices.length})`;
-    }
-  });
-}
-
 function buildQuestionsUI() {
   const list = document.getElementById('questionsList');
   if (!list) return;
@@ -797,11 +767,9 @@ function buildQuestionsUI() {
     const items = grouped.get(sec.id) || [];
     if (items.length === 0) return;
 
-    const isSectionVisible = AppState.activeCategory === 'all' || AppState.activeCategory === sec.id;
     const groupEl = document.createElement('div');
     groupEl.className = `q-section-group tone-${sec.tone}`;
     groupEl.dataset.section = sec.id;
-    groupEl.hidden = !isSectionVisible;
 
     groupEl.innerHTML = `
       <div class="q-section-header">
@@ -885,27 +853,7 @@ function buildQuestionsUI() {
     list.appendChild(groupEl);
   });
 
-  updateCategoryPillsCounts();
   updateStickySummary();
-}
-
-function checkCategoryMatch(question, filter) {
-  return filter === 'all' || getQuestionSectionId(question) === filter;
-}
-
-function filterCategory(sectionId, btn) {
-  AppState.activeCategory = sectionId || 'all';
-  document.querySelectorAll('#filterPills .pill-btn').forEach(b => {
-    const bSec = b.dataset.section || b.dataset.category || 'all';
-    const isActive = btn ? b === btn : bSec === AppState.activeCategory;
-    b.classList.toggle('active', isActive);
-    b.setAttribute('aria-pressed', String(isActive));
-  });
-
-  document.querySelectorAll('#questionsList .q-section-group').forEach(groupEl => {
-    const secId = groupEl.dataset.section || '';
-    groupEl.hidden = !(AppState.activeCategory === 'all' || secId === AppState.activeCategory);
-  });
 }
 
 function answer(index, choice) {
@@ -957,7 +905,6 @@ function answer(index, choice) {
     card.classList.toggle('answered-no', nextChoice === 'no');
   }
 
-  updateCategoryPillsCounts();
   updateTotal();
   updateProgress();
 }
