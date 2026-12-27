@@ -128,32 +128,8 @@
   border-left: 3.5px solid var(--primary, #4f46e5);
   padding: 9px 12px;
   border-radius: 0 var(--radius-sm, 10px) var(--radius-sm, 10px) 0;
-  margin-bottom: 12px;
-  line-height: 1.45;
-}
-
-.debate-rule-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-2, #334155);
-  background: var(--bg-subtle, #f1f5f9);
-  border: 1px solid var(--border, #e2e8f0);
-  border-radius: var(--radius-pill, 9999px);
-  padding: 6px 12px;
   margin-bottom: 14px;
-}
-
-.debate-rule-strip strong {
-  color: var(--text-1, #0f172a);
-}
-
-.debate-rule-sep {
-  color: var(--text-3, #475569);
+  line-height: 1.45;
 }
 
 .btn-run-draw {

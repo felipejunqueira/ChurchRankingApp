@@ -418,7 +418,7 @@ function buildDebateWhatsAppMessage(draw) {
   };
 
   let msg = `*DEBATE MENSAL — ESCOLA SABATINA DOS ADOLESCENTES*\n`;
-  msg += `📅 *Data:* ${formatDateBR(draw.targetDate)} (Último Sábado · 25 min)\n`;
+  msg += `📅 *Data:* ${formatDateBR(draw.targetDate)} (Último Sábado · 09h30 às 10h00 · 30 min)\n`;
   msg += `📌 *Tema:* ${topic.title}\n`;
   if (topic.guidingQuestion) {
     msg += `❓ ${topic.guidingQuestion}\n`;
@@ -495,7 +495,7 @@ function renderDebateSourcesAccordion(topic) {
 
   const scriptHtml = scriptSteps.length > 0 ? `
     <div class="debate-script-block">
-      <h5 class="debate-sub-heading">Roteiro em Sala (25 min)</h5>
+      <h5 class="debate-sub-heading">Roteiro do Debate (30 min · 09h30 às 10h00)</h5>
       <ol class="debate-script-list">
         ${scriptSteps.map((step, idx) => {
           const title = typeof step === 'string' ? step : (step.title || `Etapa ${idx + 1}`);
@@ -517,9 +517,9 @@ function renderDebateSourcesAccordion(topic) {
   ` : '';
 
   return `
-    <details class="debate-sources-details">
+    <details class="debate-sources-details" open>
       <summary>
-        <span>Fontes oficiais &amp; Roteiro 25 min</span>
+        <span>Fontes oficiais para estudo &amp; Roteiro (30 min)</span>
         <span class="debate-sources-badge">${escapeHtml(linkBadge)}</span>
       </summary>
       <div class="debate-sources-content">
@@ -587,12 +587,6 @@ function renderDebateAutoHeader(topic, activeDraw) {
 
     <h2 class="debate-hero-title">${escapeHtml(topic.title)}</h2>
     ${topic.guidingQuestion ? `<p class="debate-guiding-q">“${escapeHtml(topic.guidingQuestion)}”</p>` : ''}
-
-    <div class="debate-rule-strip">
-      <span><strong>+95 pts</strong> participação preparada</span>
-      <span class="debate-rule-sep" aria-hidden="true">·</span>
-      <span><strong>-75 pts</strong> faltou ou sem preparo</span>
-    </div>
 
     <button
       type="button"

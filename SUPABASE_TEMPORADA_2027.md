@@ -23,7 +23,7 @@
    - **29/05/2027 (Mai):** Drogas, Álcool e Cigarro Eletrônico (Vape)
    - **26/06/2027 (Jun):** Temperança, Alimentação e Estilo de Vida
    - A aba de Debates seleciona automaticamente o próximo tema com base na data atual e divide os adolescentes ativos de forma equilibrada (**50/50**) entre **Grupo A** e **Grupo B**.
-   - Cada tema traz referências da **Bíblia**, links diretos verificados de **Ellen G. White (Centro White PDF)**, **Manual da Igreja 2025 / IASD**, **Ciência/Saúde** e **Vídeos**, além do roteiro de **25 minutos em sala** (Abertura 3 min · Exposição Inicial 8 min · Tréplica e Perguntas da Sala 9 min · Fechamento Pastoral 5 min).
+   - Cada tema traz referências da **Bíblia**, links diretos verificados de **Ellen G. White (Centro White PDF)**, **Manual da Igreja 2025 / IASD**, **Ciência/Saúde** e **Vídeos**, além do roteiro de **30 minutos em sala (09h30–10h00)** (Introdução e Regras 2 min · 1ª Fala Grupo A 5 min · 1ª Fala Grupo B 5 min · Réplica Grupo A 5 min · Réplica Grupo B 5 min · Perguntas Abertas & Avaliadores 8 min).
 
 ## Uso Seguro do Script `scripts/sync_supabase.js`
 - **Auditoria somente leitura (padrão — não grava nem sobrescreve nada):**

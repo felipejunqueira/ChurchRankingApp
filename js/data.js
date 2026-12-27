@@ -323,32 +323,44 @@ function getUpcomingDebateTopic(todayISO = getLocalDateISO()) {
 }
 
 /**
- * Roteiro Oficial em Sala — Debate Mensal (25 minutos totais)
+ * Roteiro Oficial em Sala — Debate Mensal (30 minutos · 09h30 às 10h00)
  */
 const DEBATE_SCRIPT_STEPS = [
   {
     step: 1,
-    title: 'Abertura',
-    duration: '3 min',
-    description: 'Oração inicial, leitura da pergunta norteadora e revisão dos combinados de respeito e escuta ativa.'
+    title: 'Introdução e Regras',
+    duration: '09h30–09h32 · 2 min',
+    description: 'Apresentação rápida do tema, da pergunta norteadora e das regras de respeito.'
   },
   {
     step: 2,
-    title: 'Exposição Inicial',
-    duration: '8 min',
-    description: 'Grupo B apresenta os desafios/argumentos culturais (4 min) e Grupo A responde com base bíblica, EGW, IASD e ciência (4 min).'
+    title: '1ª Fala · Grupo A (Defesa Bíblica / IASD)',
+    duration: '09h32–09h37 · 5 min',
+    description: 'Grupo A inicia expondo seus argumentos principais com base nas fontes oficiais.'
   },
   {
     step: 3,
-    title: 'Tréplica e Perguntas da Sala',
-    duration: '9 min',
-    description: 'Rodada de tréplicas entre os grupos e perguntas abertas dos demais adolescentes com mediação dos professores.'
+    title: '1ª Fala · Grupo B (Objeções Culturais)',
+    duration: '09h37–09h42 · 5 min',
+    description: 'Grupo B apresenta seus contrapontos e argumentos da oposição.'
   },
   {
     step: 4,
-    title: 'Fechamento Pastoral',
-    duration: '5 min',
-    description: 'Síntese bíblica final dos professores, apelo prático para a semana e oração de encerramento.'
+    title: 'Réplica · Grupo A',
+    duration: '09h42–09h47 · 5 min',
+    description: 'Grupo A responde diretamente aos pontos levantados pelo Grupo B.'
+  },
+  {
+    step: 5,
+    title: 'Réplica · Grupo B',
+    duration: '09h47–09h52 · 5 min',
+    description: 'Grupo B responde à réplica e consolida seus argumentos finais.'
+  },
+  {
+    step: 6,
+    title: 'Perguntas Abertas, Discussão & Avaliadores',
+    duration: '09h52–10h00 · 8 min',
+    description: 'Perguntas livres da sala, participação de convidados/avaliadores de fora e fechamento.'
   }
 ];
 
