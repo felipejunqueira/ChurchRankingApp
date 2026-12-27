@@ -15,17 +15,6 @@ function isSafeHttpUrl(url) {
   return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
 }
 
-function getTodayISOForDebates() {
-  if (typeof getLocalDateISO === 'function') {
-    return getLocalDateISO();
-  }
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function formatShortDateBR(dateISO) {
   if (!dateISO || typeof dateISO !== 'string') return '';
   const parts = dateISO.split('-');
@@ -405,13 +394,7 @@ function renderDebateSourcesAccordion(topic) {
     </div>
   ` : '';
 
-  return `
-    <details class="debate-sources-details" open>
-      <summary>
-        <span>Fontes oficiais para estudo &amp; Roteiro (30 min)</span>
-        <span class="debate-sources-badge">${escapeHtml(linkBadge)}</span>
-      </summary>
-      <div class="debate-sources-content">
+  const sourcesGridHtml = columns.length > 0 ? `
         <div class="debate-sources-grid">
           ${columns.map(col => `
             <div class="debate-source-col">
@@ -422,6 +405,16 @@ function renderDebateSourcesAccordion(topic) {
             </div>
           `).join('')}
         </div>
+  ` : '';
+
+  return `
+    <details class="debate-sources-details" open>
+      <summary>
+        <span>Fontes oficiais para estudo &amp; Roteiro (30 min)</span>
+        <span class="debate-sources-badge">${escapeHtml(linkBadge)}</span>
+      </summary>
+      <div class="debate-sources-content">
+        ${sourcesGridHtml}
         ${scriptHtml}
       </div>
     </details>
@@ -590,7 +583,7 @@ function renderDebatesTab() {
   }
   const activeDraw = getDrawForDate(DebateUIState.selectedDate, draws);
 
-  renderDebateSchedulePills(draws);
+  renderDebateSchedulePills();
   renderDebateAutoHeader(topic, activeDraw);
   renderActiveDebateCard(topic, activeDraw);
 }

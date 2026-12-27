@@ -159,7 +159,6 @@ async function submitScore() {
     const waUrl = buildWhatsAppShareUrl(waParams);
 
     const resolvedId = savedRecord && savedRecord.id ? String(savedRecord.id) : record.id;
-    AppState.recentSavedRecordId = resolvedId;
 
     ModalGateState.isOpen = true;
     ModalGateState.waOpened = false;
@@ -362,15 +361,10 @@ function confirmWhatsAppGate() {
 
   AppState.auditSearch = '';
   AppState.auditDate = 'all';
-  AppState.auditQuickFilter = 'all';
   const searchInput = document.getElementById('auditSearchInput');
   const dateSelect = document.getElementById('auditDateFilter');
   if (searchInput) searchInput.value = '';
   if (dateSelect) dateSelect.value = 'all';
-
-  if (confirmedId) {
-    AppState.recentSavedRecordId = confirmedId;
-  }
 
   if (typeof getSeasonForDate === 'function') {
     const targetDate = confirmedRef.date || getSelectedLaunchDateISO();
@@ -402,6 +396,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (modalWaBtn) {
     modalWaBtn.addEventListener('click', () => {
+      if (!ModalGateState.isOpen || ModalGateState.waOpened) return;
       ModalGateState.waOpened = true;
       ModalGateState.launchTimestamp = Date.now();
       const confirmedRef = {
@@ -546,7 +541,6 @@ async function initApp() {
   ]);
   if (typeof renderDebatesTab === 'function') renderDebatesTab();
   renderRanking();
-  updateTodaySubmissionBanner();
 }
 
 initApp();

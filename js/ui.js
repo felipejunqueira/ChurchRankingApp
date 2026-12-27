@@ -32,7 +32,6 @@ function getInitialLaunchDate() {
 
 const AppState = {
   answers: new Array(questions.length).fill(null),
-  activeCategory: 'all',
   activeSeason: getInitialActiveSeason(),
   launchDate: getInitialLaunchDate(),
   selectedTeenName: '',
@@ -41,7 +40,6 @@ const AppState = {
   auditSearch: '',
   auditDate: 'all',
   expandedAuditKeys: new Set(),
-  recentSavedRecordId: '',
 
   setAnswer(index, choice) {
     this.answers[index] = choice;
@@ -174,17 +172,6 @@ function getRecordAuditCode(sub) {
   return '';
 }
 
-function isRecordWhatsappConfirmed(sub) {
-  if (!sub) return false;
-  if (sub.whatsappConfirmed === true) return true;
-  if (typeof extractWhatsappConfirmed === 'function') {
-    return extractWhatsappConfirmed(sub.answers);
-  }
-  return Array.isArray(sub.answers) && sub.answers.some(
-    a => a && (a.whatsapp_confirmed === true || a.whatsappConfirmed === true)
-  );
-}
-
 function getYesItems(sub) {
   const answers = Array.isArray(sub && sub.answers) ? sub.answers : [];
   return answers
@@ -242,15 +229,6 @@ function formatDateWeekdayBR(dateISO) {
   const weekday = dt.toLocaleDateString('pt-BR', { weekday: 'long' });
   const capWeekday = weekday.charAt(0).toUpperCase() + weekday.slice(1);
   return `${capWeekday}, ${formatDateBR(dateISO)}`;
-}
-
-function formatSubmittedTimeBR(sub) {
-  if (!sub || isHistoricRecord(sub)) return '';
-  const raw = sub.submitted_at || sub.submittedAt || '';
-  if (!raw) return '';
-  const ms = Date.parse(raw);
-  if (!Number.isFinite(ms)) return '';
-  return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
 function buildWhatsAppMessage({
@@ -319,42 +297,6 @@ function buildWhatsAppShareUrl(params) {
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
 }
 
-function findTeenRecordForDate(name, dateISO) {
-  if (!name || !dateISO) return null;
-  if (typeof TeenDB.findRecord === 'function') {
-    return TeenDB.findRecord(name, dateISO);
-  }
-  const targetName = normalizeText(name);
-  return TeenDB.getAll().find(
-    r => r && r.date === dateISO && normalizeText(r.name) === targetName
-  ) || null;
-}
-
-function copyTextToClipboard(text) {
-  if (!text) return Promise.resolve(false);
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopyText(text));
-  }
-  return Promise.resolve(fallbackCopyText(text));
-}
-
-function fallbackCopyText(text) {
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return Boolean(ok);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * ─────────────────────────────────────────────────────────────
  * DATA DE LANÇAMENTO & TEMPORADA ATIVA (2027)
@@ -394,7 +336,6 @@ function updateScoreSeasonBadge(dateISO) {
 function initScoreDateControl() {
   AppState.launchDate = getInitialLaunchDate();
   updateScoreSeasonBadge(AppState.launchDate);
-  updateTodaySubmissionBanner();
 }
 
 /**
@@ -500,90 +441,6 @@ function updateStickyTeenBadge() {
     pill.classList.add('is-missing');
     label.textContent = 'Escolha seu nome';
   }
-}
-
-function updateTodaySubmissionBanner() {
-  // Banner redundante removido da tela principal (a confirmação ocorre no modal ao enviar).
-}
-
-const updateTodayStatusBanner = updateTodaySubmissionBanner;
-
-function loadTodaySubmissionIntoForm() {
-  if (!AppState.selectedTeenName) return;
-  const targetDateISO = getSelectedLaunchDateISO();
-  const todayRec = findTeenRecordForDate(AppState.selectedTeenName, targetDateISO);
-  if (!todayRec || isHistoricRecord(todayRec)) {
-    showActionToast(`Nenhum lançamento detalhado encontrado para ${formatDateBR(targetDateISO)}.`);
-    return;
-  }
-
-  AppState.reset();
-  const answers = Array.isArray(todayRec.answers) ? todayRec.answers : [];
-  const usedExclusiveGroups = new Set();
-
-  questions.forEach((q, idx) => {
-    const targetText = normalizeText(q.text);
-    const match = answers.find(a =>
-      a && ((q.id && a.id && a.id === q.id) || normalizeText(a.text || a.item) === targetText)
-    ) || answers.find(a =>
-      a && !(a.text || a.item) && typeof a.index === 'number' && a.index === idx
-    );
-
-    if (q.id === 'debate_mensal_bonus') {
-      const legacyPenalty = answers.find(a =>
-        a && (a.id === 'penalidade_debate' || normalizeText(a.text || a.item) === normalizeText('Debate Mensal: faltou ou veio sem estudo'))
-        && (a.choice === 'yes' || a.escolha === 'SIM')
-      );
-      if (legacyPenalty && (!match || !(match.choice === 'yes' || match.escolha === 'SIM'))) {
-        AppState.setAnswer(idx, 'no');
-        return;
-      }
-    }
-
-    if (!match) {
-      AppState.setAnswer(idx, null);
-      return;
-    }
-
-    const isYes = match.choice === 'yes' || match.escolha === 'SIM';
-    if (isYes) {
-      if (q.exclusiveGroup) {
-        if (usedExclusiveGroups.has(q.exclusiveGroup)) {
-          AppState.setAnswer(idx, null);
-          return;
-        }
-        usedExclusiveGroups.add(q.exclusiveGroup);
-      }
-      AppState.setAnswer(idx, 'yes');
-    } else if (q.optionalBlank && Number(match.noValue ?? match.pontos ?? 0) === 0) {
-      AppState.setAnswer(idx, null);
-    } else {
-      AppState.setAnswer(idx, 'no');
-    }
-  });
-
-  buildQuestionsUI();
-  updateTotal();
-  updateProgress();
-  showActionToast(`Respostas de ${formatDateBR(targetDateISO)} de ${AppState.selectedTeenName} carregadas!`);
-}
-
-function viewSelectedTeenTodayInAudit() {
-  if (!AppState.selectedTeenName) return;
-  const targetName = AppState.selectedTeenName;
-  const targetDateISO = getSelectedLaunchDateISO();
-  const todayRec = findTeenRecordForDate(targetName, targetDateISO);
-
-  if (typeof getSeasonForDate === 'function') {
-    AppState.activeSeason = getSeasonForDate(targetDateISO);
-  }
-
-  switchTab('rank', { skipScrollTop: true });
-  if (todayRec) {
-    const recKey = getRecordKey(todayRec);
-    AppState.recentSavedRecordId = recKey;
-  }
-  filterAuditByTeen(targetName);
 }
 
 function onSelectChange(val) {
@@ -906,16 +763,6 @@ function normalizeSeasonId(season) {
   return (fallback === '2027-2') ? '2027-2' : '2027-1';
 }
 
-function setRankingSeason(season) {
-  const resolved = normalizeSeasonId(season);
-  AppState.activeSeason = resolved;
-  AppState.auditDate = 'all';
-  AppState.expandedAuditKeys.clear();
-  const dateSelect = document.getElementById('auditDateFilter');
-  if (dateSelect) dateSelect.value = 'all';
-  renderRanking();
-}
-
 function switchTab(tab, options = {}) {
   const isScore = tab === 'score';
   const isDebates = tab === 'debates';
@@ -976,8 +823,6 @@ function switchTab(tab, options = {}) {
     if (!options.skipScrollTop) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  } else {
-    updateTodaySubmissionBanner();
   }
 }
 
@@ -1129,7 +974,7 @@ function renderRanking() {
       }
       const pts = Number(user.totalPoints || 0);
       return `
-        <button type="button" class="podium-spot ${spotClass}" data-teen-name="${escapeHtml(user.name)}" title="Ver lançamentos de ${escapeHtml(user.name)} na auditoria">
+        <button type="button" class="podium-spot ${spotClass}" data-teen-name="${escapeHtml(user.name)}" title="Ver respostas de ${escapeHtml(user.name)}">
           <div class="podium-avatar">
             ${medal}
           </div>
@@ -1156,7 +1001,7 @@ function renderRanking() {
       row.type = 'button';
       row.className = 'leader-row';
       row.dataset.teenName = user.name;
-      row.title = `Ver respostas de ${user.name} na auditoria`;
+      row.title = `Ver respostas de ${user.name}`;
 
       let rankClass = '';
       let medal = `#${pos}`;
@@ -1202,7 +1047,6 @@ function renderRanking() {
   }
 
   renderAuditHistory(allRecords);
-  updateTodaySubmissionBanner();
 }
 
 function populateAuditDateOptions(allRecords) {

@@ -299,26 +299,22 @@
   box-shadow: var(--shadow-sm);
 }
 
-.q-section-group.tone-mandatory .q-section-header,
-.q-section-group.tone-amber .q-section-header {
+.q-section-group.tone-mandatory .q-section-header {
   border-left-color: var(--warning);
   background: #fffdf5;
 }
 
-.q-section-group.tone-highlight .q-section-header,
-.q-section-group.tone-indigo .q-section-header {
+.q-section-group.tone-highlight .q-section-header {
   border-left-color: var(--primary);
   background: #f8faff;
 }
 
-.q-section-group.tone-routine .q-section-header,
-.q-section-group.tone-slate .q-section-header {
+.q-section-group.tone-routine .q-section-header {
   border-left-color: var(--text-3);
   background: var(--bg-subtle);
 }
 
-.q-section-group.tone-penalty .q-section-header,
-.q-section-group.tone-rose .q-section-header {
+.q-section-group.tone-penalty .q-section-header {
   border-left-color: var(--danger);
   background: #fff8f8;
 }
@@ -595,6 +591,7 @@
 .question-card.is-penalty .btn-yes:hover {
   background: #fecaca;
   border-color: var(--danger);
+  color: #991b1b;
 }
 
 .question-card.is-penalty .btn-yes.selected {

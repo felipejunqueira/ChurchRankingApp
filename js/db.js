@@ -786,14 +786,12 @@ const TeenDB = {
       });
       if (res.ok) {
         const cloudData = await res.json();
-        const filteredCloud = Array.isArray(cloudData)
-          ? cloudData.filter(item => !isPortalRecord(item))
-          : [];
-        const pendingRecords = getPendingRecords();
-        const pendingKeys = new Set(pendingRecords.map(r => getDedupKey(r)));
-        const localSnapshot = ((this._writeGeneration || 0) !== startGen) ? this.getAll() : [];
+        if (Array.isArray(cloudData)) {
+          const filteredCloud = cloudData.filter(item => !isPortalRecord(item));
+          const pendingRecords = getPendingRecords();
+          const pendingKeys = new Set(pendingRecords.map(r => getDedupKey(r)));
+          const localSnapshot = ((this._writeGeneration || 0) !== startGen) ? this.getAll() : [];
 
-        if (filteredCloud.length > 0 || pendingRecords.length > 0 || localSnapshot.length > 0) {
           const cloudWithoutPending = filteredCloud.filter(raw => {
             const norm = normalizeRecord(raw);
             return norm && !pendingKeys.has(getDedupKey(norm));
@@ -813,9 +811,6 @@ const TeenDB = {
           this.updateSyncBadge(pendingRecords.length > 0 ? 'local' : 'online');
           return merged;
         }
-
-        this.updateSyncBadge(pendingRecords.length > 0 ? 'local' : 'online');
-        return this.getAll();
       }
     } catch (e) {
       console.warn('Supabase offline / fallback ativo:', e.message);
@@ -1105,6 +1100,7 @@ const TeenDB = {
  * ─────────────────────────────────────────────────────────────
  */
 const DebateDB = {
+  _writeGeneration: 0,
   _readPendingQueue() {
     const storage = getSafeStorage();
     if (!storage) return {};
@@ -1177,6 +1173,7 @@ const DebateDB = {
     };
     const list = this.getAll().filter(item => item.id !== id && item.targetDate !== draw.targetDate);
     list.unshift(normalized);
+    this._writeGeneration = (this._writeGeneration || 0) + 1;
     this._writeLocal(list);
     this._enqueuePending(normalized);
 
@@ -1207,7 +1204,22 @@ const DebateDB = {
 
     return pendingDebatesFlushPromise;
   },
-  async saveToCloud(draw) {
+  saveToCloud(draw) {
+    if (!draw || !draw.targetDate) return Promise.resolve(false);
+    const id = draw.id || `portal_debate_${draw.targetDate}`;
+    const prev = pendingCloudWrites.get(id) || Promise.resolve();
+    const run = prev.catch(() => {}).then(() => this._postToCloud(draw));
+
+    pendingCloudWrites.set(id, run);
+    run.finally(() => {
+      if (pendingCloudWrites.get(id) === run) {
+        pendingCloudWrites.delete(id);
+      }
+    });
+
+    return run;
+  },
+  async _postToCloud(draw) {
     if (!draw || !draw.targetDate) return false;
     const id = draw.id || `portal_debate_${draw.targetDate}`;
     const payload = {
@@ -1247,6 +1259,7 @@ const DebateDB = {
         await this.syncPending();
       }
 
+      const startGen = this._writeGeneration || 0;
       const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/teen_scores?select=*&id=ilike.portal_debate_*&order=date.desc`, {
         cache: 'no-store',
         headers: {
@@ -1269,23 +1282,20 @@ const DebateDB = {
         .filter(Boolean);
 
       const pendingDraws = this.getPendingRecords();
-      if (cloudDraws.length > 0 || pendingDraws.length > 0) {
-        const local = this.getAll();
-        const byId = new Map();
-        [...local, ...cloudDraws].forEach(d => {
-          const prev = byId.get(d.id);
-          if (!prev || String(d.updatedAt || '') >= String(prev.updatedAt || '')) {
-            byId.set(d.id, d);
-          }
-        });
-        // Pending local draws always take priority over cloud copies
-        pendingDraws.forEach(d => {
+      const localSnapshot = ((this._writeGeneration || 0) !== startGen) ? this.getAll() : [];
+      const byId = new Map();
+      [...cloudDraws, ...localSnapshot].forEach(d => {
+        const prev = byId.get(d.id);
+        if (!prev || String(d.updatedAt || '') >= String(prev.updatedAt || '')) {
           byId.set(d.id, d);
-        });
-        const merged = Array.from(byId.values());
-        this._writeLocal(merged);
-        return this.getAll();
-      }
+        }
+      });
+      // Pending local draws always take priority over cloud copies
+      pendingDraws.forEach(d => {
+        byId.set(d.id, d);
+      });
+      this._writeLocal(Array.from(byId.values()));
+      return this.getAll();
     } catch (e) {
       console.warn('DebateDB offline / fallback local ativo:', e.message);
     }

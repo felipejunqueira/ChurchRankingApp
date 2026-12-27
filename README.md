@@ -30,14 +30,14 @@ O **ChurchRankingApp** é um Progressive Web App (PWA) criado para o cálculo, r
 Aba dedicada ao **Debate Mensal (Último Sábado)** — **100% automática**:
 - **Pontuação do Debate (Box Único):** `+95 pts` para participação preparada (com estudo prévio das fontes oficiais, argumentação bíblica e postura respeitosa) e `-75 pts` ao marcar **Não** no último sábado (deixado em branco nos sábados sem debate = `0 pts`).
 - **5 Datas e Temas Fixos do 1º Semestre 2027:** seleção automática do próximo debate conforme a data atual, com **fontes verificadas clicáveis** para estudo e referência.
-- **Divisão Automática 50/50:** sorteio equilibrado de todos os adolescentes ativos em **Grupo A (Defesa Bíblica & IASD)** vs **Grupo B (Oposição Cultural)**.
+- **Divisão Automática 50/50:** sorteio equilibrado de todos os adolescentes ativos em **Grupo A (Defesa Bíblica & IASD)** vs **Grupo B (Objeções Culturais)**.
 - **Roteiro de 30 min (09h30 às 10h00):** 2 min introdução/regras, 5 min Grupo A, 5 min Grupo B, 5 min réplica A, 5 min réplica B e 8 min perguntas abertas + convidados/avaliadores.
 - **Envio no WhatsApp:** geração de resumo formatado pronto para compartilhamento com a turma e a liderança.
 
 ### Interface, PWA Offline e Tempo Real
 - **Interface Modernizada (Light Mode):** design estritamente em **Light Mode**, focado em legibilidade (**WCAG AA**) e experiência **mobile-first**.
 - **PWA Offline-First:** funcionamento offline via **Service Worker** (`sw.js`), instalável em Android, iOS e desktop.
-- **Sincronização Supabase Realtime:** atualizações ao vivo entre dispositivos, fila de sincronização offline e exportação de dados.
+- **Sincronização Supabase Realtime:** atualizações ao vivo entre dispositivos e fila de sincronização offline.
 
 ---
 

@@ -556,7 +556,7 @@
   border-radius: var(--radius-sm, 10px);
   background: var(--primary-soft, #eef2ff);
   color: var(--primary-dark, #4338ca);
-  border: 1px solid var(--primary-border, #c7d2fe);
+  border: 1px solid #6366f1;
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.35;
@@ -607,6 +607,11 @@
   gap: 8px;
   color: var(--text-1, #0f172a);
   font-size: 0.86rem;
+}
+
+.debate-script-step-head strong {
+  flex: 1 1 140px;
+  min-width: 0;
 }
 
 .debate-script-num {
