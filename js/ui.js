@@ -40,7 +40,6 @@ const AppState = {
   showAllHistory: false,
   auditSearch: '',
   auditDate: 'all',
-  auditQuickFilter: 'all', // 'all' | 'latest' | 'detailed'
   expandedAuditKeys: new Set(),
   recentSavedRecordId: '',
 
@@ -911,7 +910,6 @@ function setRankingSeason(season) {
   const resolved = normalizeSeasonId(season);
   AppState.activeSeason = resolved;
   AppState.auditDate = 'all';
-  AppState.auditQuickFilter = 'all';
   AppState.expandedAuditKeys.clear();
   const dateSelect = document.getElementById('auditDateFilter');
   if (dateSelect) dateSelect.value = 'all';
@@ -1017,15 +1015,6 @@ function setupTabKeyboardNavigation() {
 
 document.addEventListener('DOMContentLoaded', setupTabKeyboardNavigation);
 
-function scrollToRankSection(sectionId, btnEl) {
-  document.querySelectorAll('.rank-quick-btn').forEach(b => b.classList.remove('active'));
-  if (btnEl) btnEl.classList.add('active');
-  const el = document.getElementById(sectionId);
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-}
-
 function getRecordKey(sub) {
   if (!sub) return '';
   if (sub.id) return String(sub.id);
@@ -1092,12 +1081,6 @@ function buildGoalProgressHtml(totalPoints) {
 function renderRanking() {
   const season = normalizeSeasonId(AppState.activeSeason);
   AppState.activeSeason = season;
-
-  document.querySelectorAll('.season-btn[data-season]').forEach(btn => {
-    const isActive = btn.dataset.season === season;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-pressed', String(isActive));
-  });
 
   const goalsCard = document.getElementById('rankingGoalsCard');
   if (goalsCard) {
@@ -1269,46 +1252,17 @@ function populateAuditDateOptions(allRecords) {
   dateSelect.value = AppState.auditDate;
 }
 
-function syncQuickFilterChipsUI() {
-  document.querySelectorAll('#auditQuickChips .audit-qchip[data-qfilter]').forEach(btn => {
-    const isActive = btn.dataset.qfilter === AppState.auditQuickFilter;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-pressed', String(isActive));
-  });
-}
-
-function setAuditQuickFilter(mode) {
-  AppState.auditQuickFilter = mode || 'all';
-  if (mode === 'latest') {
-    const all = getSortedAllRecords();
-    const firstDetailed = all.find(sub => !isHistoricRecord(sub)) || all[0];
-    if (firstDetailed && firstDetailed.date) {
-      AppState.auditDate = firstDetailed.date;
-    }
-  } else if (mode === 'all') {
-    AppState.auditDate = 'all';
-  }
-  syncQuickFilterChipsUI();
-  renderAuditHistory();
-}
-
 function getFilteredAuditRecords(all) {
   const queryNorm = normalizeText(AppState.auditSearch);
   const selectedDate = AppState.auditDate;
-  const quickMode = AppState.auditQuickFilter;
-  const latestDetailed = all.find(sub => !isHistoricRecord(sub)) || all[0];
-  const latestDate = latestDetailed ? latestDetailed.date : '';
 
   return all.filter(sub => {
     if (selectedDate !== 'all' && sub.date !== selectedDate) return false;
-    if (quickMode === 'latest' && latestDate && sub.date !== latestDate) return false;
-    if (quickMode === 'detailed' && isHistoricRecord(sub)) return false;
 
     if (queryNorm) {
       const nameNorm = normalizeText(sub.name);
       const codeNorm = normalizeText(getRecordAuditCode(sub));
-      const yesMatch = getYesItems(sub).some(it => normalizeText(it.text).includes(queryNorm));
-      if (!nameNorm.includes(queryNorm) && !codeNorm.includes(queryNorm) && !yesMatch) {
+      if (!nameNorm.includes(queryNorm) && !codeNorm.includes(queryNorm)) {
         return false;
       }
     }
@@ -1316,45 +1270,20 @@ function getFilteredAuditRecords(all) {
   });
 }
 
-function toggleExpandAllAudit() {
-  const all = getSortedAllRecords();
-  const filtered = getFilteredAuditRecords(all);
-  const isFiltered = Boolean(normalizeText(AppState.auditSearch)) || AppState.auditDate !== 'all' || AppState.auditQuickFilter !== 'all';
-  const limit = (AppState.showAllHistory || isFiltered) ? filtered.length : 25;
-  const visible = filtered.slice(0, limit);
-  const visibleKeys = visible.map(sub => getRecordKey(sub));
-  const allExpanded = visibleKeys.length > 0 && visibleKeys.every(k => AppState.expandedAuditKeys.has(k));
-
-  if (allExpanded) {
-    visibleKeys.forEach(k => AppState.expandedAuditKeys.delete(k));
-  } else {
-    visibleKeys.forEach(k => AppState.expandedAuditKeys.add(k));
-  }
-  renderAuditHistory(all);
-}
-
 function renderAuditHistory(preloadedAll) {
   const recent = document.getElementById('recentHistoryList');
-  const totalBadge = document.getElementById('auditTotalBadge');
   const activeFilterBar = document.getElementById('auditActiveFilterBar');
   const toggleWrap = document.getElementById('historyToggleWrap');
-  const expandAllBtn = document.getElementById('btnToggleExpandAll');
   if (!recent) return;
 
   const all = Array.isArray(preloadedAll) ? preloadedAll : getSortedAllRecords();
 
   populateAuditDateOptions(all);
-  syncQuickFilterChipsUI();
-
-  if (totalBadge) {
-    totalBadge.textContent = `${all.length} registro${all.length === 1 ? '' : 's'}`;
-  }
 
   const queryRaw = AppState.auditSearch.trim();
   const queryNorm = normalizeText(queryRaw);
   const selectedDate = AppState.auditDate;
-  const quickMode = AppState.auditQuickFilter;
-  const isFiltered = Boolean(queryNorm) || selectedDate !== 'all' || quickMode !== 'all';
+  const isFiltered = Boolean(queryNorm) || selectedDate !== 'all';
 
   const filtered = getFilteredAuditRecords(all);
 
@@ -1364,8 +1293,6 @@ function renderAuditHistory(preloadedAll) {
       const parts = [];
       if (queryRaw) parts.push(`"${escapeHtml(queryRaw)}"`);
       if (selectedDate !== 'all') parts.push(escapeHtml(formatDateBR(selectedDate)));
-      if (quickMode === 'detailed') parts.push('Só com respostas');
-      else if (quickMode === 'latest' && selectedDate === 'all') parts.push('Última data');
       activeFilterBar.innerHTML = `
         <span>Filtro ativo (${parts.join(' · ')}): ${filtered.length} de ${all.length}</span>
         <button type="button" class="btn-clear-audit-filter" onclick="clearAuditFilters()">Limpar filtro ✕</button>
@@ -1386,22 +1313,11 @@ function renderAuditHistory(preloadedAll) {
       </div>
     `;
     if (toggleWrap) toggleWrap.hidden = true;
-    if (expandAllBtn) {
-      expandAllBtn.disabled = true;
-      expandAllBtn.setAttribute('aria-pressed', 'false');
-    }
     return;
   }
 
   const limit = (AppState.showAllHistory || isFiltered) ? filtered.length : 25;
   const itemsToShow = filtered.slice(0, limit);
-
-  if (expandAllBtn) {
-    expandAllBtn.disabled = false;
-    const allExpanded = itemsToShow.every(sub => AppState.expandedAuditKeys.has(getRecordKey(sub)));
-    expandAllBtn.textContent = allExpanded ? '▴ Recolher visíveis' : '▾ Expandir visíveis';
-    expandAllBtn.setAttribute('aria-pressed', String(allExpanded));
-  }
 
   const dateGroupCounts = {};
   itemsToShow.forEach(s => {
@@ -1416,19 +1332,15 @@ function renderAuditHistory(preloadedAll) {
     const recKey = getRecordKey(sub);
     const bodyId = `audit-card-body-${idx}`;
     const isExpanded = AppState.expandedAuditKeys.has(recKey);
-    const isNew = Boolean(AppState.recentSavedRecordId && AppState.recentSavedRecordId === recKey);
     const yesItems = getYesItems(sub);
     const noItems = getNoItems(sub);
     const positiveYesItems = yesItems.filter(a => Number(a.value || 0) >= 0);
     const penaltyItems = yesItems.filter(a => Number(a.value || 0) < 0);
     const deductedNoItems = noItems.filter(a => Number(a.noValue || 0) < 0);
-    const zeroNoItems = noItems.filter(a => Number(a.noValue || 0) === 0);
 
     const historic = isHistoricRecord(sub);
     const auditCode = getRecordAuditCode(sub);
-    const waConfirmed = isRecordWhatsappConfirmed(sub);
     const fDate = formatDateBR(sub.date);
-    const timeStr = formatSubmittedTimeBR(sub);
 
     if (sub.date && sub.date !== lastGroupDate) {
       lastGroupDate = sub.date;
@@ -1445,153 +1357,33 @@ function renderAuditHistory(preloadedAll) {
 
     const totalNum = Number(sub.total || 0);
 
-    const shareAuditCode = auditCode || (!historic ? generateAuditCode(sub.name, sub.date, sub.total) : '');
-    const waUrl = buildWhatsAppShareUrl({
-      name: sub.name,
-      date: sub.date,
-      total: sub.total,
-      yesItems: positiveYesItems,
-      penaltyItems,
-      deductedNoItems,
-      auditCode: shareAuditCode,
-      isHistoric: historic
-    });
-
-    const badgesHtml = historic
-      ? `<span class="audit-pill historic">Histórico consolidado</span>`
-      : `
-        <span class="audit-pill items-count">${positiveYesItems.length} Sim</span>
-        ${deductedNoItems.length > 0 ? `<span class="audit-pill integrity-warn is-negative">${deductedNoItems.length} obrig. não cumprido${deductedNoItems.length === 1 ? '' : 's'}</span>` : ''}
-        ${penaltyItems.length > 0 ? `<span class="audit-pill integrity-warn is-negative">${penaltyItems.length} penalidade${penaltyItems.length === 1 ? '' : 's'}</span>` : ''}
-        <span class="audit-pill ${waConfirmed ? 'wa-ok' : 'wa-pending'}">
-          ${waConfirmed ? '✓ WhatsApp confirmado' : 'Aguardando WhatsApp'}
-        </span>
-      `;
-
-    let previewHtml = '';
-    if (!historic) {
-      const previewChips = [
-        ...positiveYesItems.map(it => ({ icon: '✓', text: it.text, pts: Number(it.value || 0), cls: 'is-positive' })),
-        ...deductedNoItems.map(it => ({ icon: '!', text: it.text, pts: Number(it.noValue || 0), cls: 'is-negative' })),
-        ...penaltyItems.map(it => ({ icon: '✕', text: it.text, pts: Number(it.value || 0), cls: 'is-negative' }))
-      ];
-      if (previewChips.length > 0) {
-        const topPreview = previewChips.slice(0, 3).map(it =>
-          `<span class="audit-preview-chip ${it.cls}">${it.icon} ${escapeHtml(it.text)} (${formatSignedPoints(it.pts)})</span>`
-        ).join('');
-        const rem = previewChips.length - 3;
-        const moreChip = rem > 0 ? `<span class="audit-preview-chip more">+${rem} mais</span>` : '';
-        previewHtml = `<div class="audit-preview-strip">${topPreview}${moreChip}</div>`;
-      }
-    }
-
     let bodyContent = '';
     if (historic) {
-      bodyContent = `<p class="audit-historic-note">Registro histórico consolidado (anterior ao detalhamento item a item).</p>`;
+      bodyContent = `<p class="audit-historic-note">Registro consolidado.</p>`;
     } else {
-      const metaParts = [
-        `${positiveYesItems.length} cumpridas`,
-        deductedNoItems.length > 0 ? `${deductedNoItems.length} obrig. pendentes` : null,
-        penaltyItems.length > 0 ? `${penaltyItems.length} penalidades` : null,
-        timeStr ? `Enviado às ${timeStr}` : null
-      ].filter(Boolean);
-      const metaSummaryText = metaParts.join(' · ');
+      const answerRows = [
+        ...positiveYesItems.map(item =>
+          `<li class="is-positive"><span class="audit-ans-left"><span class="audit-ans-check is-positive" aria-hidden="true">✓</span><span class="audit-ans-text">${escapeHtml(item.text)}</span></span><span class="audit-ans-pts is-positive">${formatSignedPoints(item.value)}</span></li>`
+        ),
+        ...deductedNoItems.map(item =>
+          `<li class="is-negative"><span class="audit-ans-left"><span class="audit-ans-check is-negative" aria-hidden="true">!</span><span class="audit-ans-text">Não cumpriu: ${escapeHtml(item.text)}</span></span><span class="audit-ans-pts is-negative">${formatSignedPoints(item.noValue)}</span></li>`
+        ),
+        ...penaltyItems.map(item =>
+          `<li class="is-negative"><span class="audit-ans-left"><span class="audit-ans-check is-negative" aria-hidden="true">✕</span><span class="audit-ans-text">${escapeHtml(item.text)}</span></span><span class="audit-ans-pts is-negative">${formatSignedPoints(item.value)}</span></li>`
+        )
+      ];
 
-      const integrityHtml = `<span class="audit-integrity-ok">✓ Total registrado: ${formatSignedPoints(totalNum)} pts</span>`;
-
-      const yesListHtml = positiveYesItems.length > 0
-        ? `
-          <div class="audit-section-title">Atividades Cumpridas (${positiveYesItems.length})</div>
-          <ul class="audit-answers-list">
-            ${positiveYesItems.map(item => `
-              <li>
-                <span class="audit-ans-left">
-                  <span class="audit-ans-check is-positive" aria-hidden="true">✓</span>
-                  <span class="audit-ans-text-wrap">
-                    ${item.category ? `<span class="audit-ans-cat">${escapeHtml(item.category)}</span>` : ''}
-                    <span>${escapeHtml(item.text)}</span>
-                  </span>
-                </span>
-                <span class="audit-ans-pts${getSignClass(item.value)}">${formatSignedPoints(item.value)} pts</span>
-              </li>
-            `).join('')}
-          </ul>
-        `
-        : `<p class="audit-historic-note">Nenhuma atividade positiva marcada nesta rodada.</p>`;
-
-      const deductedNoListHtml = deductedNoItems.length > 0
-        ? `
-          <div class="audit-section-title is-negative">Obrigatórios não cumpridos — Descontos (${deductedNoItems.length})</div>
-          <ul class="audit-answers-list audit-deductions-list">
-            ${deductedNoItems.map(item => `
-              <li class="is-negative">
-                <span class="audit-ans-left">
-                  <span class="audit-ans-check is-negative" aria-hidden="true">!</span>
-                  <span class="audit-ans-text-wrap">
-                    ${item.category ? `<span class="audit-ans-cat">${escapeHtml(item.category)}</span>` : ''}
-                    <span>${escapeHtml(item.text)}</span>
-                  </span>
-                </span>
-                <span class="audit-ans-pts is-negative">${formatSignedPoints(item.noValue)} pts</span>
-              </li>
-            `).join('')}
-          </ul>
-        `
-        : '';
-
-      const penaltyListHtml = penaltyItems.length > 0
-        ? `
-          <div class="audit-section-title is-negative">Penalidades Aplicadas (${penaltyItems.length})</div>
-          <ul class="audit-answers-list audit-penalties-list">
-            ${penaltyItems.map(item => `
-              <li class="is-negative">
-                <span class="audit-ans-left">
-                  <span class="audit-ans-check is-negative" aria-hidden="true">✕</span>
-                  <span class="audit-ans-text-wrap">
-                    ${item.category ? `<span class="audit-ans-cat">${escapeHtml(item.category)}</span>` : ''}
-                    <span>${escapeHtml(item.text)}</span>
-                  </span>
-                </span>
-                <span class="audit-ans-pts is-negative">${formatSignedPoints(item.value)} pts</span>
-              </li>
-            `).join('')}
-          </ul>
-        `
-        : '';
-
-      const noDetailsHtml = zeroNoItems.length > 0
-        ? `
-          <details class="audit-no-details">
-            <summary class="audit-no-summary">
-              <span>Ver outros itens não marcados (${zeroNoItems.length} itens sem desconto)</span>
-              <span>▾</span>
-            </summary>
-            <ul class="audit-no-list">
-              ${zeroNoItems.map(item => `
-                <li>
-                  <span>${item.category ? `<strong>[${escapeHtml(item.category)}]</strong> ` : ''}${escapeHtml(item.text)}</span>
-                  <span class="audit-no-pts">Não (${formatSignedPoints(0)} pts)</span>
-                </li>
-              `).join('')}
-            </ul>
-          </details>
-        `
-        : '';
-
-      bodyContent = `
-        <div class="audit-meta-strip">
-          <span class="audit-meta-summary">${escapeHtml(metaSummaryText)}</span>
-          ${integrityHtml}
-        </div>
-        ${yesListHtml}
-        ${deductedNoListHtml}
-        ${penaltyListHtml}
-        ${noDetailsHtml}
-      `;
+      bodyContent = answerRows.length > 0
+        ? `<ul class="audit-answers-list">${answerRows.join('')}</ul>`
+        : `<p class="audit-historic-note">Nenhum item pontuado nesta rodada.</p>`;
     }
 
+    const codeLineHtml = auditCode
+      ? `<div class="audit-code-line">Código: <code>${escapeHtml(auditCode)}</code></div>`
+      : '';
+
     const card = document.createElement('div');
-    card.className = `history-card${isExpanded ? ' expanded' : ''}${isNew ? ' newly-saved' : ''}`;
+    card.className = `history-card${isExpanded ? ' expanded' : ''}`;
     card.dataset.recordKey = recKey;
     card.innerHTML = `
       <button
@@ -1604,33 +1396,18 @@ function renderAuditHistory(preloadedAll) {
         <div class="history-card-left">
           <div class="history-card-avatar" aria-hidden="true">${escapeHtml(getTeenInitials(sub.name))}</div>
           <div class="history-card-main">
-            <div class="history-card-top">
-              <span class="history-card-name">${escapeHtml(sub.name)}</span>
-              <span class="history-card-date">${escapeHtml(fDate)}${timeStr ? ` · ${escapeHtml(timeStr)}` : ''}</span>
-              ${isNew ? '<span class="history-new-pill">Recém salvo</span>' : ''}
-            </div>
-            <div class="history-card-badges">${badgesHtml}</div>
-            ${!isExpanded ? previewHtml : ''}
+            <span class="history-card-name">${escapeHtml(sub.name)}</span>
+            <span class="history-card-date">${escapeHtml(fDate)}</span>
           </div>
         </div>
         <div class="history-card-right">
           <span class="history-card-score${getSignClass(totalNum)}">${formatSignedPoints(totalNum)} pts</span>
-          <span class="history-card-toggle">${isExpanded ? 'Ocultar ▴' : 'Ver tudo ▾'}</span>
+          <span class="history-card-toggle" aria-hidden="true">${isExpanded ? '▴' : '▾'}</span>
         </div>
       </button>
       <div class="history-card-body" id="${bodyId}" ${isExpanded ? '' : 'hidden'}>
         ${bodyContent}
-        <div class="audit-card-actions">
-          ${auditCode ? `<code class="audit-code-chip">${escapeHtml(auditCode)}</code>` : ''}
-          <div class="audit-action-btns">
-            <button type="button" class="btn-audit-copy" data-copy-key="${escapeHtml(recKey)}">
-              Copiar resumo
-            </button>
-            <a class="btn-audit-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener">
-              Enviar / Conferir no WhatsApp
-            </a>
-          </div>
-        </div>
+        ${codeLineHtml}
       </div>
     `;
     recent.appendChild(card);
@@ -1664,7 +1441,6 @@ function filterAuditByTeen(name) {
   if (!name) return;
   AppState.auditSearch = name;
   AppState.auditDate = 'all';
-  AppState.auditQuickFilter = 'all';
   AppState.expandedAuditKeys.clear();
 
   const searchInput = document.getElementById('auditSearchInput');
@@ -1683,7 +1459,6 @@ function filterAuditByTeen(name) {
 function clearAuditFilters() {
   AppState.auditSearch = '';
   AppState.auditDate = 'all';
-  AppState.auditQuickFilter = 'all';
 
   const searchInput = document.getElementById('auditSearchInput');
   const dateSelect = document.getElementById('auditDateFilter');
@@ -1710,45 +1485,12 @@ function setupAuditControls() {
   if (dateSelect) {
     dateSelect.addEventListener('change', (e) => {
       AppState.auditDate = e.target.value || 'all';
-      if (AppState.auditDate !== 'all' && AppState.auditQuickFilter === 'latest') {
-        AppState.auditQuickFilter = 'all';
-      }
       renderAuditHistory();
     });
   }
 
   if (historyList) {
     historyList.addEventListener('click', (e) => {
-      const copyBtn = e.target.closest('.btn-audit-copy');
-      if (copyBtn && copyBtn.dataset.copyKey) {
-        const key = copyBtn.dataset.copyKey;
-        const all = getSortedAllRecords();
-        const found = all.find(sub => getRecordKey(sub) === key);
-        if (found) {
-          const yesItems = getYesItems(found);
-          const noItems = getNoItems(found);
-          const positiveYesItems = yesItems.filter(a => Number(a.value || 0) >= 0);
-          const penaltyItems = yesItems.filter(a => Number(a.value || 0) < 0);
-          const deductedNoItems = noItems.filter(a => Number(a.noValue || 0) < 0);
-          const historic = isHistoricRecord(found);
-          const auditCode = getRecordAuditCode(found) || (!historic ? generateAuditCode(found.name, found.date, found.total) : '');
-          const text = buildWhatsAppMessage({
-            name: found.name,
-            date: found.date,
-            total: found.total,
-            yesItems: positiveYesItems,
-            penaltyItems,
-            deductedNoItems,
-            auditCode,
-            isHistoric: historic
-          });
-          copyTextToClipboard(text).then(ok => {
-            showActionToast(ok ? 'Resumo copiado para a área de transferência!' : 'Não foi possível copiar automaticamente.');
-          });
-        }
-        return;
-      }
-
       const headerBtn = e.target.closest('.history-card-header');
       if (headerBtn && headerBtn.dataset.auditKey) {
         toggleAuditCard(headerBtn.dataset.auditKey);

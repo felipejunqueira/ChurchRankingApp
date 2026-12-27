@@ -155,12 +155,6 @@
   <!-- ═══════════ ABA 3: RANKING GERAL & AUDITORIA ═══════════ -->
   <div id="tabRank" class="tab-content" role="tabpanel" aria-labelledby="tabRankBtn" hidden>
 
-    <!-- SELETOR DE TEMPORADA (2027) -->
-    <div class="season-switcher" role="group" aria-label="Selecionar temporada do ranking">
-      <button type="button" class="season-btn active" data-season="2027-1" aria-pressed="true" onclick="setRankingSeason('2027-1')">1ª Temp 2027 (06/02 – 17/07)</button>
-      <button type="button" class="season-btn" data-season="2027-2" aria-pressed="false" onclick="setRankingSeason('2027-2')">2ª Temp 2027 (24/07 – 04/12)</button>
-    </div>
-
     <section id="rankingGoalsCard" class="ranking-goals-card" aria-labelledby="rankingGoalsTitle">
       <h3 class="ranking-goals-title" id="rankingGoalsTitle">Metas &amp; Critérios 2027</h3>
       <div class="ranking-goals-grid">
@@ -183,15 +177,6 @@
       </div>
     </section>
 
-    <div class="rank-quick-nav" id="rankQuickNav">
-      <button type="button" class="rank-quick-btn active" data-target="podiumArea" onclick="scrollToRankSection('podiumArea', this)">
-        Pódio &amp; Ranking
-      </button>
-      <button type="button" class="rank-quick-btn audit-jump" data-target="peerAuditSection" onclick="scrollToRankSection('peerAuditSection', this)">
-        Conferir Respostas Salvas
-      </button>
-    </div>
-
     <div class="podium-wrap" id="podiumArea"></div>
 
     <div class="ranking-toolbar">
@@ -205,26 +190,7 @@
 
     <section class="history-section" id="peerAuditSection" aria-labelledby="peerAuditHeading">
       <div class="audit-header-row">
-        <div>
-          <h4 class="history-heading" id="peerAuditHeading">Auditoria aos Pares — Respostas Detalhadas</h4>
-          <p class="audit-subheading">O que cada adolescente marcou (e penalidades), com código e envio no WhatsApp.</p>
-        </div>
-        <span class="audit-total-badge" id="auditTotalBadge">0 registros</span>
-      </div>
-
-      <div class="audit-quick-chips" id="auditQuickChips">
-        <button type="button" class="audit-qchip active" data-qfilter="all" aria-pressed="true" onclick="setAuditQuickFilter('all')">
-          Todos
-        </button>
-        <button type="button" class="audit-qchip" data-qfilter="latest" aria-pressed="false" onclick="setAuditQuickFilter('latest')">
-          Última data
-        </button>
-        <button type="button" class="audit-qchip" data-qfilter="detailed" aria-pressed="false" onclick="setAuditQuickFilter('detailed')">
-          Só com respostas
-        </button>
-        <button type="button" class="audit-qchip expand-all" id="btnToggleExpandAll" aria-pressed="false" onclick="toggleExpandAllAudit()">
-          ▾ Expandir visíveis
-        </button>
+        <h4 class="history-heading" id="peerAuditHeading">Respostas</h4>
       </div>
 
       <div class="audit-filter-bar">
@@ -233,14 +199,14 @@
             type="search"
             id="auditSearchInput"
             class="audit-search-input"
-            placeholder="Buscar adolescente ou código #AUD..."
-            aria-label="Buscar por nome do adolescente ou código de auditoria"
+            placeholder="Buscar adolescente..."
+            aria-label="Buscar adolescente"
           />
         </div>
         <select
           id="auditDateFilter"
           class="audit-date-select"
-          aria-label="Filtrar lançamentos por sábado ou data"
+          aria-label="Filtrar por sábado"
         >
           <option value="all">Todas as datas</option>
         </select>
