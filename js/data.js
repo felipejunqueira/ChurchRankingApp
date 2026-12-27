@@ -157,7 +157,7 @@ const DEBATE_TOPICS = [
     monthLabel: 'Fevereiro 2027',
     title: 'Sexualidade, Identidade e Homossexualidade',
     category: 'Identidade & Graça',
-    guidingQuestion: 'Como manter firmeza nos princípios bíblicos sobre sexualidade e, ao mesmo tempo, amar e respeitar pessoas homossexuais como Jesus faria?',
+    guidingQuestion: 'A Bíblia realmente condena a homossexualidade ou isso é uma interpretação cultural antiga? O que define a sexualidade: o que a pessoa sente ou um padrão bíblico?',
     defenseBrief: 'Mostrar que a Bíblia define a sexualidade como dom divino no casamento entre homem e mulher, mas afirma o valor infinito de cada ser humano e condena o ódio ou a exclusão.',
     oppositionBrief: 'Trazer argumentos comuns entre jovens: "amor é amor", "a Bíblia é antiga", "quem discorda tem preconceito" ou "não dá para mudar o que a pessoa sente".',
     sources: {
@@ -188,7 +188,7 @@ const DEBATE_TOPICS = [
     monthLabel: 'Março 2027',
     title: 'Pornografia, Dopamina e Pureza da Mente',
     category: 'Pureza & Neurociência',
-    guidingQuestion: 'Se a pornografia é gratuita, privada e "não machuca ninguém", por que a Bíblia e a neurociência alertam que ela destrói a mente e os relacionamentos?',
+    guidingQuestion: 'Se a pornografia é gratuita, privada e aparentemente não machuca ninguém, ela é um hábito inofensivo ou traz consequências reais para a mente e os relacionamentos?',
     defenseBrief: 'Provar pela Bíblia e pela neurociência que a pornografia sequestra o circuito de dopamina, gera tolerância e vergonha tóxica, distorce o amor real e fere a pureza mental.',
     oppositionBrief: 'Trazer argumentos comuns: "todo adolescente vê", "alivia o estresse", "é só na tela, não traí ninguém" ou "eu paro quando quiser".',
     sources: {
@@ -254,7 +254,7 @@ const DEBATE_TOPICS = [
     monthLabel: 'Maio 2027',
     title: 'Drogas, Álcool e Cigarro Eletrônico (Vape)',
     category: 'Temperança & Saúde',
-    guidingQuestion: '"Só uma tragada no vape" ou "um gole na festa" faz mal de verdade? Por que a temperança adventista defende abstinência total?',
+    guidingQuestion: '"Só uma tragada no vape" ou "beber socialmente" faz mal de verdade? Faz sentido defender abstinência total hoje ou moderação é suficiente?',
     defenseBrief: 'Mostrar que o corpo é templo de Deus, que o cérebro adolescente é muito mais vulnerável à dependência química e que a verdadeira liberdade é não ser escravo de substâncias.',
     oppositionBrief: 'Trazer argumentos comuns: "vape é só vapor com sabor", "Jesus transformou água em vinho", "beber socialmente não vicia" ou "não quero ficar de fora da turma".',
     sources: {
@@ -286,7 +286,7 @@ const DEBATE_TOPICS = [
     monthLabel: 'Junho 2027',
     title: 'Temperança, Alimentação e Estilo de Vida',
     category: 'Reforma de Saúde',
-    guidingQuestion: 'Deus realmente se importa com o que eu como e bebo? Como equilibrar a reforma de saúde adventista sem cair no fanatismo nem no descuido?',
+    guidingQuestion: 'Deus realmente se importa com o que se come e bebe hoje, ou as leis alimentares da Bíblia eram apenas para o povo de Israel? Cuidar do corpo é questão espiritual ou apenas escolha pessoal?',
     defenseBrief: 'Mostrar que a alimentação afeta diretamente a clareza mental, a disposição e a vida espiritual; defender escolhas limpas, redução de ultraprocessados e equilíbrio diário.',
     oppositionBrief: 'Trazer argumentos comuns: "Levítico 11 era só para judeus", "o que contamina é o que sai da boca", "fast-food e energético todo dia não dá nada enquanto sou jovem".',
     sources: {
