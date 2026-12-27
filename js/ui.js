@@ -621,49 +621,7 @@ function updateStickyTeenBadge() {
 }
 
 function updateTodaySubmissionBanner() {
-  const banner = document.getElementById('todaySubmissionBanner');
-  if (!banner) return;
-
-  if (!AppState.selectedTeenName) {
-    banner.hidden = true;
-    return;
-  }
-
-  const targetDateISO = getSelectedLaunchDateISO();
-  const todayRec = findTeenRecordForDate(AppState.selectedTeenName, targetDateISO);
-  if (!todayRec || isHistoricRecord(todayRec)) {
-    banner.hidden = true;
-    return;
-  }
-
-  const yesItems = getYesItems(todayRec);
-  const positiveCount = yesItems.filter(a => Number(a.value || 0) >= 0).length;
-  const auditCode = getRecordAuditCode(todayRec);
-  const waConfirmed = isRecordWhatsappConfirmed(todayRec);
-
-  const titleEl = document.getElementById('todaySavedTitle');
-  const metaEl = document.getElementById('todaySavedMeta');
-  const ptsEl = document.getElementById('todaySavedPts');
-
-  if (titleEl) {
-    titleEl.textContent = `Lançamento de ${formatDateBR(targetDateISO)} salvo (${AppState.selectedTeenName})`;
-  }
-  if (metaEl) {
-    const parts = [
-      `${positiveCount} ${positiveCount === 1 ? 'atividade' : 'atividades'}`,
-      auditCode || null,
-      waConfirmed ? '✓ WhatsApp confirmado' : 'Aguardando confirmação WhatsApp'
-    ].filter(Boolean);
-    metaEl.textContent = parts.join(' · ');
-  }
-  if (ptsEl) {
-    const tVal = Number(todayRec.total || 0);
-    ptsEl.textContent = `${formatSignedPoints(tVal)} pts`;
-    ptsEl.classList.toggle('is-positive', tVal > 0);
-    ptsEl.classList.toggle('is-negative', tVal < 0);
-  }
-
-  banner.hidden = false;
+  // Banner redundante removido da tela principal (a confirmação ocorre no modal ao enviar).
 }
 
 const updateTodayStatusBanner = updateTodaySubmissionBanner;
