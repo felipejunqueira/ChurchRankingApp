@@ -223,7 +223,6 @@ function openVerificationGateModal({
   const modalItemsCount = document.getElementById('modalItemsCount');
   const modalItemsList = document.getElementById('modalMarkedItemsList');
   const modalWa = document.getElementById('modalWaBtn');
-  const modalCopyBtn = document.getElementById('modalCopyWaBtn');
   const modalSync = document.getElementById('modalSyncStatus');
 
   const resolvedPositive = Array.isArray(positiveItems)
@@ -257,7 +256,6 @@ function openVerificationGateModal({
     modalItemsCount.textContent = summaryParts.join(' · ');
   }
   if (modalWa) modalWa.href = waUrl;
-  if (modalCopyBtn) modalCopyBtn.textContent = 'Copiar texto';
 
   if (modalItemsList) {
     const renderedItems = [
@@ -338,19 +336,6 @@ function updateModalSyncStatus(synced) {
   }
 }
 
-function copyModalWhatsAppText() {
-  if (!ModalGateState.currentWaText) return;
-  const copyBtn = document.getElementById('modalCopyWaBtn');
-  copyTextToClipboard(ModalGateState.currentWaText).then(ok => {
-    if (ok) {
-      if (copyBtn) copyBtn.textContent = '✓ Texto copiado!';
-      showActionToast('Texto copiado! Cole no grupo do WhatsApp.');
-    } else {
-      showActionToast('Não foi possível copiar automaticamente.');
-    }
-  });
-}
-
 function confirmWhatsAppGate() {
   const confirmedId = ModalGateState.savedRecordId;
   const confirmedRef = {
@@ -409,8 +394,6 @@ function confirmWhatsAppGate() {
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   });
-
-  showActionToast('Pontuação salva! Confira no Ranking e na Auditoria.');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -431,10 +414,14 @@ document.addEventListener('DOMContentLoaded', () => {
           .then(() => renderRanking())
           .catch(err => console.warn('Aviso ao confirmar WhatsApp na nuvem:', err));
       }
+      setTimeout(() => confirmWhatsAppGate(), 120);
     });
   }
 
   if (modal) {
+    modal.addEventListener('cancel', (e) => {
+      e.preventDefault();
+    });
     modal.addEventListener('close', () => {
       ModalGateState.isOpen = false;
     });
