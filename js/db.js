@@ -1293,66 +1293,6 @@ const DebateDB = {
   }
 };
 
-function buildCSVContent(records, formatDateFn) {
-  const fmtDate = formatDateFn || (typeof formatDateBR === 'function' ? formatDateBR : (d => d || ''));
-  const fmtPts = typeof formatSignedPoints === 'function'
-    ? formatSignedPoints
-    : (v => (Number(v || 0) > 0 ? `+${Number(v)}` : String(Number(v || 0))));
-
-  let csv = 'Temporada;Data;Nome;Pontuação;Qtd Itens;Código Auditoria;Itens / Penalidades\n';
-  const sorted = deduplicateRecords(records);
-
-  sorted.forEach(sub => {
-    const season = getSeasonForDate(sub.date);
-    const fDate = fmtDate(sub.date);
-    const answers = Array.isArray(sub.answers) ? sub.answers : [];
-    const yesItems = answers.filter(isYesAnswer);
-    const deductedNoItems = answers.filter(a => isNoAnswer(a) && Number(a.noValue ?? a.pontos ?? 0) < 0);
-    const isHistoric = yesItems.length === 0 && deductedNoItems.length === 0 && answers.some(isHistoricAnswer);
-
-    const detailParts = [
-      ...yesItems.map(a => `${a.text || a.item} (${fmtPts(Number(a.value ?? a.pontos ?? 0))})`),
-      ...deductedNoItems.map(a => `Não cumpriu: ${a.text || a.item} (${fmtPts(Number(a.noValue ?? a.pontos ?? 0))})`)
-    ];
-
-    const cumpridos = detailParts.length > 0
-      ? detailParts.join(' | ')
-      : (isHistoric ? 'Registro histórico consolidado' : '');
-
-    const auditCode = extractAuditCode(answers, sub.auditCode);
-    const safeDate = String(fDate || '').replace(/"/g, '""');
-    const safeName = String(sub.name || '').replace(/"/g, '""');
-    const safeAudit = String(auditCode || '').replace(/"/g, '""');
-    const safeCumpridos = String(cumpridos || '').replace(/"/g, '""');
-
-    csv += `"${season}";"${safeDate}";"${safeName}";${Number(sub.total || 0)};${yesItems.length};"${safeAudit}";"${safeCumpridos}"\n`;
-  });
-
-  return csv;
-}
-
-function exportCSV(season) {
-  const resolvedSeason = season || (typeof getDefaultActiveSeason === 'function' ? getDefaultActiveSeason() : '2027-1');
-  const records = resolvedSeason === 'all'
-    ? deduplicateRecords(TeenDB.getAll())
-    : deduplicateRecords(TeenDB.getAllBySeason(resolvedSeason));
-  if (!records.length) {
-    alert('Nenhum dado registrado nesta temporada para exportar.');
-    return;
-  }
-
-  const csv = buildCSVContent(records);
-  const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `ranking_escola_sabatina_${resolvedSeason}_${getLocalDateISO()}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     DB_KEY,
@@ -1382,8 +1322,6 @@ if (typeof module !== 'undefined' && module.exports) {
     isPortalRecord,
     isDebatePortalRecord,
     normalizeRecord,
-    deduplicateRecords,
-    buildCSVContent,
-    exportCSV
+    deduplicateRecords
   };
 }
